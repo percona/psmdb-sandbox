@@ -69,6 +69,8 @@ module "mongodb_clusters" {
   enable_pmm            = each.value.enable_pmm
   enable_pbm            = each.value.enable_pbm
 
+  enable_pmm_extensions = try(var.pmm_servers[each.value.pmm_host].enable_extensions, false)
+
   depends_on = [
     module.pmm_server,
     module.seaweedfs_server,
@@ -120,6 +122,8 @@ module "mongodb_replsets" {
   bind_to_localhost      = each.value.bind_to_localhost
   enable_pmm             = each.value.enable_pmm
   enable_pbm             = each.value.enable_pbm
+
+  enable_pmm_extensions = try(var.pmm_servers[each.value.pmm_host].enable_extensions, false)
 
   depends_on = [
     module.pmm_server,

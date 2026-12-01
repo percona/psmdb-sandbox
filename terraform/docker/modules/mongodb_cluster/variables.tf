@@ -194,6 +194,12 @@ variable "enable_pmm" {
   default     = false
 }
 
+variable "enable_pmm_extensions" {
+  type        = bool
+  description = "Build the PMM client image with what its Nomad client needs, so PMM Extensions can run tasks on these nodes"
+  default     = false
+}
+
 variable "pmm_host" {
   description = "Name of the PMM server"
   default     = "pmm-server"
