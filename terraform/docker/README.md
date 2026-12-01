@@ -488,6 +488,10 @@ pmm_servers = {
 
 PMM Server serves the side-car under `https://127.0.0.1:8443/extensions/`, so the side-car publishes no ports of its own. Its image is set with `extensions_image` (default `percona/pmm-extensions:3.10.0-rc1`), and it syncs PMM's inventory every `extensions_inventory_sync_minutes` (default 1). PMM Server's embedded Nomad server is enabled as well, since PMM Extensions runs its tasks through it.
 
+PMM Extensions can only run a task on a node whose pmm-agent has started a Nomad client, and only those nodes are offered as the Execution Host. The stock `pmm_client_image` lacks what that needs, so the clusters and replica sets reporting to a PMM Server with `enable_extensions = true` get a PMM client image built locally on top of it, `<cluster or replset>-pmm-client-nomad`. It adds `iproute` for Nomad, `python3` for the task wrappers, and `mongosh` and the OS tools the diagnostics scripts call. The containers keep running as the unprivileged `pmm-agent` user. `sysstat` is not in the UBI repositories, so scripts skip their `iostat` and `mpstat` samples.
+
+mongod runs in its own container, not in the PMM client's, so scripts that take a MongoDB host need the mongod container's name and port rather than the default `localhost:27017`, for example `rs01-svr0` and `27017`. Scripts that only work on the mongod host itself, such as those that collect its config files, logs or FTDC data, or that connect to `localhost` without a host option, do not work on these nodes. Use a [PMM client without MongoDB](#pmm-clients-without-mongodb) with a MongoDB installed by PMM Extensions for those.
+
 ### PMM clients without MongoDB
 
 `pmm_bare_clients` adds containers that run only a PMM client, registered with the PMM Server as generic nodes. Each one is built locally from `base_image`, which can be any Debian, Ubuntu or RHEL-compatible image, with systemd as PID 1 and `pmm-client` installed from percona-release, so PMM Extensions can install and manage MongoDB on it the way it would on a VM. Each client registers with the PMM server named by its `pmm_host` (default `pmm-server`), which has to be in `pmm_servers`:
