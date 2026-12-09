@@ -60,6 +60,7 @@ UI_REPO_DIR=/path/to/mongo_terraform_ansible ./psmdb-sandbox
 | `PORT`        | `5001`            | TCP port to listen on                                          |
 | `UI_HOST`     | `127.0.0.1`       | Bind address; use `0.0.0.0` to listen on all interfaces        |
 | `UI_ALLOWED_HOSTS` | empty | Comma-separated host names accepted in the `Host` header, besides `localhost`, IP addresses, and `UI_HOST` |
+| `UI_AUTH_TOKEN` | empty | Token required on every request; mandatory when `UI_HOST` is not a loopback address (minimum 16 characters) |
 | `UI_REPO_DIR` | required | Repository root containing `terraform/` and `ansible/` |
 | `UI_DATA_DIR` | `./data` | Writable directory for state, settings, jobs, and secrets |
 
@@ -453,10 +454,25 @@ Use **Deploy** for topology expansion. **Provision** is intentionally refused fo
 ## Security note
 
 This tool is intended for **local use only** (it binds to `127.0.0.1:5001` by default).
-The UI has no authentication: anyone who can reach it can deploy, destroy, and run
-commands with the UI user's cloud credentials and SSH keys. Do not expose it with
-`UI_HOST` to an untrusted network without adding proper authentication in front of it.
-The UI logs a warning at startup when it binds to a non-loopback address.
+Anyone who can use the UI can deploy, destroy, and run commands with the UI user's cloud
+credentials and SSH keys.
+
+On a loopback address the UI needs no authentication. When `UI_HOST` is anything else,
+such as `0.0.0.0`, the UI refuses to start unless `UI_AUTH_TOKEN` is set. You can also
+set `UI_AUTH_TOKEN` on a loopback bind to require it there. With a token set, every
+request, including pages and static files, needs it:
+
+```bash
+UI_HOST=0.0.0.0 UI_AUTH_TOKEN="$(openssl rand -hex 32)" ./psmdb-sandbox
+```
+
+- In a browser, open `http://<host>:5001/?token=<UI_AUTH_TOKEN>` once. The UI stores the
+  token in an `HttpOnly`, `SameSite=Strict` cookie and redirects to the page without it.
+- Scripts send `Authorization: Bearer <UI_AUTH_TOKEN>`.
+
+The token travels in clear text over plain HTTP, so put a TLS reverse proxy in front of
+the UI on untrusted networks. The cookie is marked `Secure` when the proxy sends
+`X-Forwarded-Proto: https`.
 
 To stop other websites from driving the UI through your browser, the server rejects
 `POST`, `PUT`, `PATCH`, and `DELETE` requests when:

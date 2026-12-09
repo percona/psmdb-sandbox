@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// sameOriginOnly blocks cross-site state-changing requests, since the UI has no authentication.
+// sameOriginOnly blocks cross-site state-changing requests, since the browser sends the auth cookie and loopback binds have no authentication.
 func sameOriginOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {

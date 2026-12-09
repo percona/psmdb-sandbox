@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"log"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -676,9 +675,17 @@ func main() {
 		host = os.Getenv("UI_HOST")
 	}
 
+	authToken, err := authTokenForHost(host, os.Getenv("UI_AUTH_TOKEN"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	handler := sameOriginOnly(mux)
+	if authToken != "" {
+		handler = requireToken(handler, authToken)
+	}
 	srv := &http.Server{
 		Addr:    host + addr,
-		Handler: allowedHostsOnly(sameOriginOnly(mux), append(strings.Split(os.Getenv("UI_ALLOWED_HOSTS"), ","), strings.Trim(host, "[]"))),
+		Handler: allowedHostsOnly(handler, append(strings.Split(os.Getenv("UI_ALLOWED_HOSTS"), ","), strings.Trim(host, "[]"))),
 	}
 	// Jobs run in their own process group, so stop them explicitly when the
 	// UI is interrupted, as the terminal would have done before.
@@ -705,10 +712,10 @@ func main() {
 		close(shutdownDone)
 	}()
 
-	if ip := net.ParseIP(strings.Trim(host, "[]")); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		slog.Warn("UI is reachable from the network without authentication; anyone who can connect can run deployments", "host", host)
-	}
 	slog.Info("listening", "addr", "http://"+host+addr)
+	if authToken != "" {
+		slog.Info("authentication enabled; sign in by opening /?token=<UI_AUTH_TOKEN>, or send Authorization: Bearer <UI_AUTH_TOKEN> to the API")
+	}
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
