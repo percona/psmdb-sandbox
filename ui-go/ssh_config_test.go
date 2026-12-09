@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -538,5 +539,54 @@ func TestGuessDockerGroup(t *testing.T) {
 				t.Errorf("guessDockerGroup(%q, %q) = %q, want %q", tc.name, prefix, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestSSHConfigShellQuotesTopologyNames(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("requires bash")
+	}
+	names := []string{"rs01", "rs';touch pwned;'", "$(touch pwned)", "`touch pwned`"}
+	dir := t.TempDir()
+	home := filepath.Join(dir, "home")
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(dir, "env_ssh_config_"+name), []byte("Host h\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(script string) string {
+		t.Helper()
+		cmd := exec.Command("bash", "-c", script)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "HOME="+home)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("script failed: %v\n%s", err, out)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "pwned")); err == nil {
+			t.Fatalf("topology name was executed by the shell:\n%s", out)
+		}
+		return string(out)
+	}
+
+	out := run(sshConfigInjectShell("env", "env", names))
+	for _, name := range names {
+		if !strings.Contains(out, "Added SSH config block for "+name+" to ") {
+			t.Errorf("missing add message for %q in:\n%s", name, out)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(home, ".ssh", "config"))
+	if err != nil || strings.Count(string(data), "Host h") != len(names) {
+		t.Fatalf("expected %d blocks in ssh config, got %q (err %v)", len(names), data, err)
+	}
+
+	out = run(sshConfigRemoveShell("env", names))
+	for _, name := range names {
+		if !strings.Contains(out, "Removed SSH config block for "+name+" from ") {
+			t.Errorf("missing remove message for %q in:\n%s", name, out)
+		}
+	}
+	if data, _ := os.ReadFile(filepath.Join(home, ".ssh", "config")); strings.Contains(string(data), "Host h") {
+		t.Fatalf("blocks were not removed: %q", data)
 	}
 }

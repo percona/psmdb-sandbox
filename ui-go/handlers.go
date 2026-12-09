@@ -1251,6 +1251,10 @@ func saveEnvironmentHandler(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 400, "invalid platform")
 		return
 	}
+	if err := validateTopologyNames(payload.Config); err != nil {
+		jsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err := validateDockerPlatform(payload.Platform, payload.Config); err != nil {
 		jsonError(w, http.StatusBadRequest, err.Error())
 		return
@@ -1929,52 +1933,18 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 		return strings.Join(steps, " && ")
 	}
 
-	sshConfigInjectShell := func() string {
+	sshConfigInjectCmd := func() string {
 		if platform == "docker" || len(invNames) == 0 {
 			return ""
 		}
-		var b strings.Builder
-		b.WriteString(`{ _sshcfg="${HOME}/.ssh/config"; `)
-		b.WriteString(`mkdir -p "${HOME}/.ssh" && chmod 700 "${HOME}/.ssh"; `)
-		b.WriteString(`[ -f "${_sshcfg}" ] || touch "${_sshcfg}"; `)
-		b.WriteString(`chmod 600 "${_sshcfg}"; `)
-		for _, name := range invNames {
-			src := shellQuote(filePrefix + "_ssh_config_" + name)
-			begin := shellQuote("# BEGIN psmdb-sandbox:" + envID + ":" + name)
-			end := shellQuote("# END psmdb-sandbox:" + envID + ":" + name)
-			b.WriteString(fmt.Sprintf(
-				`if [ -f %[1]s ]; then `+
-					`awk -v b=%[2]s -v e=%[3]s '$0==b{skip=1;next} skip&&$0==e{skip=0;next} !skip' "${_sshcfg}" > "${_sshcfg}.psmdb-sandbox_tmp" && mv "${_sshcfg}.psmdb-sandbox_tmp" "${_sshcfg}"; `+
-					`printf '\n%%s\n' %[2]s >> "${_sshcfg}"; `+
-					`cat %[1]s >> "${_sshcfg}"; `+
-					`printf '%%s\n' %[3]s >> "${_sshcfg}"; `+
-					`printf '==> Added SSH config block for %[4]s to %%s\n' "${_sshcfg}"; `+
-					`fi; `,
-				src, begin, end, name,
-			))
-		}
-		b.WriteString("}")
-		return " && " + b.String()
+		return " && " + sshConfigInjectShell(filePrefix, envID, invNames)
 	}
 
-	sshConfigRemoveShell := func() string {
+	sshConfigRemoveCmd := func() string {
 		if platform == "docker" || len(invNames) == 0 {
 			return ""
 		}
-		var b strings.Builder
-		b.WriteString(`{ _sshcfg="${HOME}/.ssh/config"; `)
-		b.WriteString(`if [ -f "${_sshcfg}" ]; then `)
-		for _, name := range invNames {
-			begin := shellQuote("# BEGIN psmdb-sandbox:" + envID + ":" + name)
-			end := shellQuote("# END psmdb-sandbox:" + envID + ":" + name)
-			b.WriteString(fmt.Sprintf(
-				`awk -v b=%[1]s -v e=%[2]s '$0==b{skip=1;next} skip&&$0==e{skip=0;next} !skip' "${_sshcfg}" > "${_sshcfg}.psmdb-sandbox_tmp" && mv "${_sshcfg}.psmdb-sandbox_tmp" "${_sshcfg}"; `+
-					`printf '==> Removed SSH config block for %[3]s from %%s\n' "${_sshcfg}"; `,
-				begin, end, name,
-			))
-		}
-		b.WriteString("fi; }")
-		return " && " + b.String()
+		return " && " + sshConfigRemoveShell(envID, invNames)
 	}
 
 	// Per-environment Terraform state file: stored alongside the tfvars file in
@@ -2027,7 +1997,7 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				if plan.hasChanges() {
-					shellCmd += sshConfigInjectShell()
+					shellCmd += sshConfigInjectCmd()
 					var ansibleSteps []string
 					for _, name := range plan.NewClusters {
 						ansibleSteps = append(ansibleSteps, cloudConfigureCmdFor([]string{name}, true))
@@ -2067,11 +2037,11 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 						shellCmd += " && " + strings.Join(ansibleSteps, " && ")
 					}
 				} else {
-					shellCmd += sshConfigInjectShell()
+					shellCmd += sshConfigInjectCmd()
 					shellCmd += " && " + cloudFullConfigureCmd()
 				}
 			} else {
-				shellCmd += sshConfigInjectShell()
+				shellCmd += sshConfigInjectCmd()
 				if len(vaultTopologies(env.Config)) > 0 {
 					shellCmd += " && " + cloudVaultCmd(true)
 				}
@@ -2114,7 +2084,7 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 			terraformApplyFlags,
 			shellQuote(varfile),
 		)
-		shellCmd += sshConfigInjectShell()
+		shellCmd += sshConfigInjectCmd()
 		cmd = []string{"bash", "-c", shellCmd}
 
 	case "configure":
@@ -2148,7 +2118,7 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 			shellQuote(varfile),
 		)
 		if platform != "docker" {
-			shellCmd += sshConfigRemoveShell()
+			shellCmd += sshConfigRemoveCmd()
 		}
 		cmd = []string{"bash", "-c", shellCmd}
 
