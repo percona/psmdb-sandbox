@@ -948,3 +948,20 @@ func TestWriteTfvarsCloudPlgmLocalPort(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveEnvironmentHandlerRejectsUnsafeTopologyName(t *testing.T) {
+	dir := t.TempDir()
+	origStateFile := stateFile
+	stateFile = dir + "/environments.json"
+	t.Cleanup(func() { stateFile = origStateFile })
+
+	body := `{"env_id":"poc","platform":"aws","config":{"replsets":{"rs';touch x;'":{}}}}`
+	rec := httptest.NewRecorder()
+	saveEnvironmentHandler(rec, httptest.NewRequest(http.MethodPost, "/api/environment", strings.NewReader(body)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid replica set name") {
+		t.Fatalf("expected 400 for unsafe topology name, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(stateFile); err == nil {
+		t.Fatal("environment with unsafe topology name was saved")
+	}
+}

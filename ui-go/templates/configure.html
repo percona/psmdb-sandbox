@@ -456,7 +456,7 @@
         <div class="component-block-header">
           <div class="block-name-field">
             <label class="block-name-label">Name</label>
-            <input type="text" name="cluster_name[]" value="{{.Name}}" class="block-name-input" placeholder="cl01" required>
+            <input type="text" name="cluster_name[]" value="{{.Name}}" class="block-name-input" placeholder="cl01" pattern="[a-z0-9][a-z0-9-]{0,30}" maxlength="31" title="Lowercase letters, digits and hyphens, starting with a letter or digit" required>
           </div>
           <div class="block-header-actions">
             <button type="button" class="btn btn-outline btn-sm" onclick="toggleCustomizeBlock(this)">▼ Customize</button>
@@ -929,7 +929,7 @@
         <div class="component-block-header">
           <div class="block-name-field">
             <label class="block-name-label">Name</label>
-            <input type="text" name="replset_name[]" value="{{.Name}}" class="block-name-input" placeholder="rs01">
+            <input type="text" name="replset_name[]" value="{{.Name}}" class="block-name-input" placeholder="rs01" pattern="[a-z0-9][a-z0-9-]{0,30}" maxlength="31" title="Lowercase letters, digits and hyphens, starting with a letter or digit">
           </div>
           <div class="block-header-actions">
             <button type="button" class="btn btn-outline btn-sm" onclick="toggleCustomizeBlock(this)">▼ Customize</button>
@@ -4129,7 +4129,7 @@ function addCluster() {
     <div class="component-block-header">
       <div class="block-name-field">
         <label class="block-name-label">Name</label>
-        <input type="text" name="cluster_name[]" value="${escHtml(name)}" class="block-name-input" placeholder="cl01" required>
+        <input type="text" name="cluster_name[]" value="${escHtml(name)}" class="block-name-input" placeholder="cl01" pattern="[a-z0-9][a-z0-9-]{0,30}" maxlength="31" title="Lowercase letters, digits and hyphens, starting with a letter or digit" required>
       </div>
       <div class="block-header-actions">
         <button type="button" class="btn btn-outline btn-sm" onclick="toggleCustomizeBlock(this)">▼ Customize</button>
@@ -4174,7 +4174,7 @@ function addReplset() {
     <div class="component-block-header">
       <div class="block-name-field">
         <label class="block-name-label">Name</label>
-        <input type="text" name="replset_name[]" value="${escHtml(name)}" class="block-name-input" placeholder="rs01">
+        <input type="text" name="replset_name[]" value="${escHtml(name)}" class="block-name-input" placeholder="rs01" pattern="[a-z0-9][a-z0-9-]{0,30}" maxlength="31" title="Lowercase letters, digits and hyphens, starting with a letter or digit">
       </div>
       <div class="block-header-actions">
         <button type="button" class="btn btn-outline btn-sm" onclick="toggleCustomizeBlock(this)">▼ Customize</button>

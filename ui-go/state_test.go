@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -86,5 +87,30 @@ func TestAtomicWriteFailureCleansTemporaryFile(t *testing.T) {
 	files, _ := os.ReadDir(dir)
 	if len(files) != 1 || files[0].Name() != "directory" {
 		t.Fatalf("temporary files left behind: %v", files)
+	}
+}
+
+func TestValidateTopologyNames(t *testing.T) {
+	for _, name := range []string{"rs01", "cl01", "target-cluster", "0rs", strings.Repeat("a", 31)} {
+		cfg := Config{Replsets: map[string]ReplsetConfig{name: {}}}
+		if err := validateTopologyNames(cfg); err != nil {
+			t.Errorf("name %q rejected: %v", name, err)
+		}
+	}
+	for _, name := range []string{"", "RS01", "rs_01", "-rs", "rs';touch x;'", "$(id)", "../x", "rs 01", "rs\n01", strings.Repeat("a", 32), pmmClientsInventory} {
+		if err := validateTopologyNames(Config{Replsets: map[string]ReplsetConfig{name: {}}}); err == nil {
+			t.Errorf("replica set name %q accepted", name)
+		}
+		if err := validateTopologyNames(Config{Clusters: map[string]ClusterConfig{name: {}}}); err == nil {
+			t.Errorf("cluster name %q accepted", name)
+		}
+	}
+	dup := Config{Clusters: map[string]ClusterConfig{"db": {}}, Replsets: map[string]ReplsetConfig{"db": {}}}
+	if err := validateTopologyNames(dup); err == nil {
+		t.Error("duplicate name across clusters and replica sets accepted")
+	}
+	sync := Config{ClusterSync: ClusterSyncConfig{SourceName: "../rs"}}
+	if err := validateTopologyNames(sync); err == nil {
+		t.Error("invalid ClusterSync source name accepted")
 	}
 }

@@ -13,6 +13,38 @@ import (
 var envIDRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,40}$`)
 var envNameRe = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
 var gcpEnvNameRe = regexp.MustCompile(`^[a-z][a-z0-9]{0,13}$`)
+var topologyNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,30}$`)
+
+// validateTopologyNames keeps names safe for file paths, shell commands and hostnames.
+func validateTopologyNames(cfg Config) error {
+	seen := map[string]bool{}
+	check := func(kind, name string) error {
+		if !topologyNameRe.MatchString(name) {
+			return fmt.Errorf("invalid %s name %q: use lowercase letters, digits and hyphens, starting with a letter or digit (max 31 chars)", kind, name)
+		}
+		if seen[name] {
+			return fmt.Errorf("%s name %q is used by more than one cluster or replica set", kind, name)
+		}
+		seen[name] = true
+		return nil
+	}
+	for name := range cfg.Clusters {
+		if err := check("cluster", name); err != nil {
+			return err
+		}
+	}
+	for name := range cfg.Replsets {
+		if err := check("replica set", name); err != nil {
+			return err
+		}
+	}
+	for _, name := range []string{cfg.ClusterSync.SourceName, cfg.ClusterSync.TargetName} {
+		if name := strings.TrimSpace(name); name != "" && !topologyNameRe.MatchString(name) {
+			return fmt.Errorf("invalid ClusterSync topology name %q", name)
+		}
+	}
+	return nil
+}
 
 var stateMu sync.Mutex
 var settingsMu sync.Mutex

@@ -452,4 +452,22 @@ Use **Deploy** for topology expansion. **Provision** is intentionally refused fo
 ## Security note
 
 This tool is intended for **local use only** (it binds to `127.0.0.1:5001` by default).
-Do not expose it to the public internet without adding proper authentication.
+The UI has no authentication: anyone who can reach it can deploy, destroy, and run
+commands with the UI user's cloud credentials and SSH keys. Do not expose it with
+`UI_HOST` to an untrusted network without adding proper authentication in front of it.
+The UI logs a warning at startup when it binds to a non-loopback address.
+
+To stop other websites from driving the UI through your browser, the server rejects
+`POST`, `PUT`, `PATCH`, and `DELETE` requests when:
+
+- `Sec-Fetch-Site` is present and is not `same-origin` or `none`.
+- `Origin` is present and its host differs from the request `Host`.
+- The request has a body whose `Content-Type` is not `application/json` or `multipart/form-data`.
+
+Scripts that call the API without browser headers keep working. A reverse proxy in
+front of the UI must preserve the original `Host` header.
+
+Cluster and replica set names must match `^[a-z0-9][a-z0-9-]{0,30}$` (lowercase
+letters, digits, and hyphens, up to 31 characters) and be unique across both kinds.
+The names are used in file names, shell commands, and host names, so the server
+rejects anything else when an environment or profile is saved.
