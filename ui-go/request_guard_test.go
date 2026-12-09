@@ -24,6 +24,7 @@ func TestSameOriginOnly(t *testing.T) {
 		{"bodyless POST", http.MethodPost, map[string]string{"Sec-Fetch-Site": "same-origin"}, "", http.StatusNoContent},
 		{"CLI client without browser headers", http.MethodDelete, nil, "", http.StatusNoContent},
 		{"cross-site GET is allowed", http.MethodGet, map[string]string{"Origin": "http://evil.example", "Sec-Fetch-Site": "cross-site"}, "", http.StatusNoContent},
+		{"foreign port", http.MethodPost, map[string]string{"Origin": "http://127.0.0.1:8080", "Content-Type": "application/json"}, `{}`, http.StatusForbidden},
 		{"foreign Origin", http.MethodPost, map[string]string{"Origin": "http://evil.example", "Content-Type": "application/json"}, `{}`, http.StatusForbidden},
 		{"null Origin", http.MethodPost, map[string]string{"Origin": "null", "Content-Type": "application/json"}, `{}`, http.StatusForbidden},
 		{"cross-site fetch metadata", http.MethodPost, map[string]string{"Sec-Fetch-Site": "cross-site", "Content-Type": "application/json"}, `{}`, http.StatusForbidden},
@@ -44,5 +45,27 @@ func TestSameOriginOnly(t *testing.T) {
 				t.Fatalf("status = %d, want %d: %s", rec.Code, tc.want, rec.Body.String())
 			}
 		})
+	}
+}
+
+func TestSameHost(t *testing.T) {
+	cases := []struct {
+		origin, host string
+		want         bool
+	}{
+		{"http://127.0.0.1:5001", "127.0.0.1:5001", true},
+		{"https://sandbox.example", "sandbox.example:443", true},
+		{"http://sandbox.example", "sandbox.example:80", true},
+		{"https://Sandbox.Example", "sandbox.example", true},
+		{"http://[::1]:5001", "[::1]:5001", true},
+		{"https://sandbox.example", "sandbox.example:80", false},
+		{"http://127.0.0.1:5001", "127.0.0.1:5002", false},
+		{"http://evil.example", "sandbox.example", false},
+		{"null", "sandbox.example", false},
+	}
+	for _, tc := range cases {
+		if got := sameHost(tc.origin, tc.host); got != tc.want {
+			t.Errorf("sameHost(%q, %q) = %v, want %v", tc.origin, tc.host, got, tc.want)
+		}
 	}
 }

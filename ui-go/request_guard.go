@@ -4,6 +4,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 // sameOriginOnly blocks cross-site state-changing requests, since the UI has no authentication.
@@ -18,12 +19,9 @@ func sameOriginOnly(next http.Handler) http.Handler {
 			jsonError(w, http.StatusForbidden, "cross-site request rejected")
 			return
 		}
-		if origin := r.Header.Get("Origin"); origin != "" {
-			u, err := url.Parse(origin)
-			if err != nil || u.Host == "" || u.Host != r.Host {
-				jsonError(w, http.StatusForbidden, "cross-origin request rejected")
-				return
-			}
+		if origin := r.Header.Get("Origin"); origin != "" && !sameHost(origin, r.Host) {
+			jsonError(w, http.StatusForbidden, "cross-origin request rejected")
+			return
 		}
 		if r.ContentLength != 0 {
 			mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -34,4 +32,21 @@ func sameOriginOnly(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// sameHost compares hostnames and ports, since proxies may add the scheme's default port to Host.
+func sameHost(origin, host string) bool {
+	u, err := url.Parse(origin)
+	if err != nil || u.Hostname() == "" || host == "" {
+		return false
+	}
+	defaultPort := map[string]string{"http": "80", "https": "443"}[u.Scheme]
+	port := func(p string) string {
+		if p == "" {
+			return defaultPort
+		}
+		return p
+	}
+	h := &url.URL{Host: host}
+	return strings.EqualFold(u.Hostname(), h.Hostname()) && port(u.Port()) == port(h.Port())
 }

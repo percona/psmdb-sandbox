@@ -109,8 +109,15 @@ func TestValidateTopologyNames(t *testing.T) {
 	if err := validateTopologyNames(dup); err == nil {
 		t.Error("duplicate name across clusters and replica sets accepted")
 	}
-	sync := Config{ClusterSync: ClusterSyncConfig{SourceName: "../rs"}}
-	if err := validateTopologyNames(sync); err == nil {
-		t.Error("invalid ClusterSync source name accepted")
+	for _, cs := range []struct {
+		cfg  ClusterSyncConfig
+		want string
+	}{
+		{ClusterSyncConfig{SourceName: "../rs"}, "invalid ClusterSync source name"},
+		{ClusterSyncConfig{TargetName: "RS"}, "invalid ClusterSync target name"},
+	} {
+		if err := validateTopologyNames(Config{ClusterSync: cs.cfg}); err == nil || !strings.Contains(err.Error(), cs.want) {
+			t.Errorf("expected %q, got %v", cs.want, err)
+		}
 	}
 }

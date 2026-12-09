@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -540,6 +541,23 @@ func TestCloudInventoryUsesCanonicalAnsibleUser(t *testing.T) {
 			if strings.Contains(inventory, "ansible_ssh_user") {
 				t.Errorf("%s still emits legacy ansible_ssh_user", path)
 			}
+		}
+	}
+}
+
+func TestTopologyNameInputsMatchServerRule(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join("templates", "configure.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pattern := strings.TrimSuffix(strings.TrimPrefix(topologyNameRe.String(), "^"), "$")
+	inputs := regexp.MustCompile(`<input[^>]*name="(?:cluster|replset)_name\[\]"[^>]*>`).FindAllString(string(content), -1)
+	if len(inputs) == 0 {
+		t.Fatal("no topology name inputs found")
+	}
+	for _, input := range inputs {
+		if !strings.Contains(input, `pattern="`+pattern+`"`) || !strings.Contains(input, `maxlength="31"`) {
+			t.Errorf("topology name input does not match topologyNameRe %q: %s", pattern, input)
 		}
 	}
 }

@@ -705,7 +705,7 @@ func main() {
 		close(shutdownDone)
 	}()
 
-	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+	if ip := net.ParseIP(strings.Trim(host, "[]")); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
 		slog.Warn("UI is reachable from the network without authentication; anyone who can connect can run deployments", "host", host)
 	}
 	slog.Info("listening", "addr", "http://"+host+addr)

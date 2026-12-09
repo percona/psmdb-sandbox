@@ -20,7 +20,7 @@ func validateTopologyNames(cfg Config) error {
 	seen := map[string]bool{}
 	check := func(kind, name string) error {
 		if !topologyNameRe.MatchString(name) {
-			return fmt.Errorf("invalid %s name %q: use lowercase letters, digits and hyphens, starting with a letter or digit (max 31 chars)", kind, name)
+			return invalidTopologyName(kind, name)
 		}
 		if seen[name] {
 			return fmt.Errorf("%s name %q is used by more than one cluster or replica set", kind, name)
@@ -38,12 +38,17 @@ func validateTopologyNames(cfg Config) error {
 			return err
 		}
 	}
-	for _, name := range []string{cfg.ClusterSync.SourceName, cfg.ClusterSync.TargetName} {
-		if name := strings.TrimSpace(name); name != "" && !topologyNameRe.MatchString(name) {
-			return fmt.Errorf("invalid ClusterSync topology name %q", name)
-		}
+	if name := strings.TrimSpace(cfg.ClusterSync.SourceName); name != "" && !topologyNameRe.MatchString(name) {
+		return invalidTopologyName("ClusterSync source", name)
+	}
+	if name := strings.TrimSpace(cfg.ClusterSync.TargetName); name != "" && !topologyNameRe.MatchString(name) {
+		return invalidTopologyName("ClusterSync target", name)
 	}
 	return nil
+}
+
+func invalidTopologyName(kind, name string) error {
+	return fmt.Errorf("invalid %s name %q: use lowercase letters, digits and hyphens, starting with a letter or digit (max 31 chars)", kind, name)
 }
 
 var stateMu sync.Mutex
