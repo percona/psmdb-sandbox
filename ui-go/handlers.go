@@ -1195,7 +1195,7 @@ func topologyUsesTLS(cfg Config, name string) bool {
 func topologyAnsibleVars(cfg Config, platform, name string, extraVars map[string]string) map[string]interface{} {
 	vars := make(map[string]interface{}, len(cfg.AnsibleVars)+len(extraVars)+2)
 	for key, value := range cfg.AnsibleVars {
-		vars[key] = value
+		vars[key] = ansibleUnsafe(value)
 	}
 	if strings.TrimSpace(cfg.PmmImage) != "" {
 		vars["pmm_image"] = strings.TrimSpace(cfg.PmmImage)
@@ -1255,6 +1255,10 @@ func saveEnvironmentHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := validateTopologyNames(payload.Config); err != nil {
+		jsonError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := validateAnsibleVars(payload.Config); err != nil {
 		jsonError(w, http.StatusBadRequest, err.Error())
 		return
 	}

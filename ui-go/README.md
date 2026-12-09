@@ -501,3 +501,11 @@ Cluster and replica set names must match `^[a-z0-9][a-z0-9-]{0,30}$` (lowercase
 letters, digits, and hyphens, up to 31 characters) and be unique across both kinds.
 The names are used in file names, shell commands, and host names, so the server
 rejects anything else when an environment or profile is saved.
+
+Ansible variable names in an environment must be letters, digits, and underscores, not
+starting with a digit (up to 64 characters). MongoDB, PBM, and PMM user names and
+passwords (`mongo_admin_user`, `mongo_admin_password`, `pbmpwd`, `mongodb_pmm_user_pwd`,
+`pmm_server_pwd`, and similar) must match `^[A-Za-z0-9_.~-]{1,64}$`, because they are
+used in shell commands and connection URIs. Ansible variable values from the UI are
+passed to Ansible as unsafe, so Ansible uses them literally and never renders `{{ }}`
+in them as a template.

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -80,7 +81,7 @@ func TestTopologyAnsibleVarsOverrideTLSPerInventory(t *testing.T) {
 	if value, ok := plain["use_tls"].(bool); !ok || value {
 		t.Fatalf("plain topology use_tls = %#v, want boolean false", plain["use_tls"])
 	}
-	if secure["pmm_image"] != "pmm:test" || secure["custom"] != "value" || secure["step"] != "cert" {
+	if secure["pmm_image"] != "pmm:test" || !reflect.DeepEqual(secure["custom"], ansibleUnsafe("value")) || secure["step"] != "cert" {
 		t.Fatalf("unexpected runtime variables: %#v", secure)
 	}
 }
