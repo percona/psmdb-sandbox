@@ -357,8 +357,11 @@ func collectCloudHosts(envID string, env *Environment) ([]HostInfo, []MongoConnI
 	var hosts []HostInfo
 	filePrefix := strDefault(env.Config.Prefix, envID)
 	for _, name := range names {
-		p := filepath.Join(tfDir, filePrefix+"_inventory_"+name)
-		content, err := os.ReadFile(p)
+		fileName := filePrefix + "_inventory_" + name
+		if !safeFileName(fileName) {
+			continue
+		}
+		content, err := os.ReadFile(filepath.Join(tfDir, fileName))
 		if err != nil {
 			continue
 		}
@@ -366,9 +369,8 @@ func collectCloudHosts(envID string, env *Environment) ([]HostInfo, []MongoConnI
 		applyConfiguredCloudServicePorts(groupHosts, env)
 		hosts = append(hosts, groupHosts...)
 	}
-	if env.Config.ClusterSync.Enabled {
-		p := filepath.Join(tfDir, filePrefix+"_inventory_pcsm")
-		if content, err := os.ReadFile(p); err == nil {
+	if env.Config.ClusterSync.Enabled && safeFileName(filePrefix+"_inventory_pcsm") {
+		if content, err := os.ReadFile(filepath.Join(tfDir, filePrefix+"_inventory_pcsm")); err == nil {
 			groupHosts := parseInventoryHosts(string(content), "ClusterSync", sshUser, sshPrivateKeyPath)
 			applyConfiguredCloudServicePorts(groupHosts, env)
 			hosts = append(hosts, groupHosts...)
@@ -678,8 +680,11 @@ func configServiceURLs(envID string, env *Environment) []ServiceURL {
 		ldapIP := ""
 		filePrefix2 := strDefault(env.Config.Prefix, envID)
 		for _, name := range names {
-			p := filepath.Join(tfDir, filePrefix2+"_inventory_"+name)
-			content, err := os.ReadFile(p)
+			fileName := filePrefix2 + "_inventory_" + name
+			if !safeFileName(fileName) {
+				continue
+			}
+			content, err := os.ReadFile(filepath.Join(tfDir, fileName))
 			if err != nil {
 				continue
 			}

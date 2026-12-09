@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -963,5 +964,49 @@ func TestSaveEnvironmentHandlerRejectsUnsafeTopologyName(t *testing.T) {
 	}
 	if _, err := os.Stat(stateFile); err == nil {
 		t.Fatal("environment with unsafe topology name was saved")
+	}
+}
+
+func TestStoredTraversalTopologyNameCannotEscapeTerraformDir(t *testing.T) {
+	root := t.TempDir()
+	origStateFile, origTerraformDir := stateFile, terraformDir
+	stateFile = filepath.Join(root, "environments.json")
+	terraformDir = filepath.Join(root, "terraform")
+	t.Cleanup(func() { stateFile, terraformDir = origStateFile, origTerraformDir })
+
+	victim := filepath.Join(root, "victim")
+	if err := os.MkdirAll(filepath.Join(victim, "keep-dir"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(victim, "secret.txt"), []byte("top secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"aws", "docker/modules/mongodb_replset", "docker/modules/mongodb_cluster"} {
+		if err := os.MkdirAll(filepath.Join(terraformDir, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	readName := "/../../../victim/secret.txt"
+	if err := saveState(map[string]*Environment{
+		"rd1": {Platform: "aws", Config: Config{Prefix: "rd1", Replsets: map[string]ReplsetConfig{readName: {}}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/environment/rd1/inventory", nil)
+	req.SetPathValue("env_id", "rd1")
+	rec := httptest.NewRecorder()
+	getInventoryHandler(rec, req)
+	if strings.Contains(rec.Body.String(), "top secret") {
+		t.Fatalf("inventory endpoint returned a file outside the Terraform directory: %s", rec.Body.String())
+	}
+
+	cleanupDockerModuleArtifacts(Config{Replsets: map[string]ReplsetConfig{
+		"../../../../../victim/secret.txt": {}, "../../../../victim/keep": {}, "*": {},
+	}})
+	for _, p := range []string{filepath.Join(victim, "secret.txt"), filepath.Join(victim, "keep-dir")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("cleanup removed %s outside the module directory", p)
+		}
 	}
 }

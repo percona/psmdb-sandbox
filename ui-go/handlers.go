@@ -165,6 +165,9 @@ func cleanupDockerModuleArtifacts(cfg Config) {
 // cleanupModuleResourceFiles removes Terraform-generated artifacts for a single
 // named resource (replica-set or cluster) inside a module directory.
 func cleanupModuleResourceFiles(moduleDir, resourceName string) {
+	if !safeFileName(resourceName) {
+		return
+	}
 	// pbm-storage.conf.{resourceName}
 	os.Remove(filepath.Join(moduleDir, "pbm-storage.conf."+resourceName))
 	os.Remove(filepath.Join(moduleDir, resourceName+"-mongot-password"))
@@ -1597,20 +1600,19 @@ func getInventoryHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	filePrefix := strDefault(env.Config.Prefix, envID)
 	var files []invFile
+	if env.Config.ClusterSync.Enabled {
+		names = append(names, "pcsm")
+	}
 	for _, name := range names {
-		p := filepath.Join(tfDir, filePrefix+"_inventory_"+name)
-		content, err := os.ReadFile(p)
+		fileName := filePrefix + "_inventory_" + name
+		if !safeFileName(fileName) {
+			continue
+		}
+		content, err := os.ReadFile(filepath.Join(tfDir, fileName))
 		if err != nil {
 			continue
 		}
-		files = append(files, invFile{Name: filePrefix + "_inventory_" + name, Content: string(content)})
-	}
-	if env.Config.ClusterSync.Enabled {
-		name := "pcsm"
-		p := filepath.Join(tfDir, filePrefix+"_inventory_"+name)
-		if content, err := os.ReadFile(p); err == nil {
-			files = append(files, invFile{Name: filePrefix + "_inventory_" + name, Content: string(content)})
-		}
+		files = append(files, invFile{Name: fileName, Content: string(content)})
 	}
 
 	if len(files) == 0 {

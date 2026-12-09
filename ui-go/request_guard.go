@@ -2,6 +2,7 @@ package main
 
 import (
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -27,6 +28,26 @@ func sameOriginOnly(next http.Handler) http.Handler {
 			mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 			if mediaType != "application/json" && mediaType != "multipart/form-data" {
 				jsonError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json or multipart/form-data")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// allowedHostsOnly rejects unknown Host names so DNS rebinding cannot make a foreign site same-origin with the UI.
+func allowedHostsOnly(next http.Handler, extraHosts []string) http.Handler {
+	allowed := map[string]bool{"localhost": true}
+	for _, h := range extraHosts {
+		if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
+			allowed[h] = true
+		}
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != "" {
+			name := strings.ToLower((&url.URL{Host: r.Host}).Hostname())
+			if net.ParseIP(name) == nil && !allowed[name] {
+				jsonError(w, http.StatusMisdirectedRequest, "host "+name+" is not allowed; add it to UI_ALLOWED_HOSTS")
 				return
 			}
 		}

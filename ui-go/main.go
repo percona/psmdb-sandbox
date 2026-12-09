@@ -678,7 +678,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:    host + addr,
-		Handler: sameOriginOnly(mux),
+		Handler: allowedHostsOnly(sameOriginOnly(mux), append(strings.Split(os.Getenv("UI_ALLOWED_HOSTS"), ","), strings.Trim(host, "[]"))),
 	}
 	// Jobs run in their own process group, so stop them explicitly when the
 	// UI is interrupted, as the terminal would have done before.
