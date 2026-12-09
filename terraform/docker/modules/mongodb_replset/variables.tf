@@ -56,12 +56,24 @@ variable "keyfile_name" {
 variable "mongodb_root_user" {
   default     = "root"
   description = "MongoDB user to be created with root perms"
+
+  # The value is used unquoted in local-exec shell commands.
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.~-]{1,64}$", var.mongodb_root_user))
+    error_message = "mongodb_root_user may contain only letters, digits, _ . ~ and - (1-64 characters)."
+  }
 }
 
 variable "mongodb_root_password" {
   default     = "percona"
   description = "MongoDB root user password"
   sensitive   = true
+
+  # The value is used unquoted in local-exec shell commands.
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.~-]{1,64}$", var.mongodb_root_password))
+    error_message = "mongodb_root_password may contain only letters, digits, _ . ~ and - (1-64 characters)."
+  }
 }
 
 variable "enable_audit" {

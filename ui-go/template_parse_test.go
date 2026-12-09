@@ -453,6 +453,9 @@ func TestMongoShellUsesDedicatedClientCertificate(t *testing.T) {
 	if !strings.Contains(string(groupVars), "--tlsCertificateKeyFile {{ clientCertificateKeyFile }}") {
 		t.Error("group_vars/all.yml mongo_tls_flags does not use the dedicated client certificate")
 	}
+	if !strings.Contains(string(groupVars), "mongo_shell_alias_command: >-\n  mongosh admin {{ mongo_tls_flags }}") {
+		t.Error("group_vars/all.yml mongo_shell_alias_command does not use mongo_tls_flags")
+	}
 
 	playbooks := []string{
 		"add_replset_member.yml",
@@ -467,7 +470,7 @@ func TestMongoShellUsesDedicatedClientCertificate(t *testing.T) {
 			t.Fatalf("read %s: %v", name, err)
 		}
 		s := string(content)
-		if !strings.Contains(s, "clientCertificateKeyFile") && !strings.Contains(s, "{{ mongo_tls_flags }}") {
+		if !strings.Contains(s, "clientCertificateKeyFile") && !strings.Contains(s, "{{ mongo_tls_flags }}") && !strings.Contains(s, "mongo_shell_alias_command") {
 			t.Errorf("%s does not use the dedicated client certificate", name)
 		}
 		if strings.Contains(s, "mongo_tls_flags:") {

@@ -275,7 +275,10 @@
         mongosh admin {{ mongo_tls_flags }}
         --port {{ mongo_port }}
         --host 127.0.0.1
-        --eval 'db.createUser({user:"{{ mongo_admin_user }}",pwd:"{{ mongo_admin_password }}",roles:["root"]})'
+        --eval 'db.createUser({user:process.env.MONGO_ADMIN_USER,pwd:process.env.MONGO_ADMIN_PASSWORD,roles:["root"]})'
+      environment:
+        MONGO_ADMIN_USER: "{{ mongo_admin_user }}"
+        MONGO_ADMIN_PASSWORD: "{{ mongo_admin_password }}"
       no_log: true
       when: mongodb_primary | default(false)
 
@@ -289,8 +292,8 @@
     - name: Create PBM and PMM users
       shell: >
         mongosh admin {{ mongo_tls_flags }}
-        -u {{ mongo_admin_user }}
-        -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }}
+        -p {{ mongo_admin_password | quote }}
         --port {{ mongo_port }}
         --host {{ ansible_facts['fqdn'] }}
         < /tmp/createUsers.js
@@ -301,12 +304,7 @@
     - name: Configure mongo shell alias
       lineinfile:
         path: /etc/profile
-        line: >
-          alias mongo='mongosh admin {{ mongo_tls_flags }}
-          -u {{ mongo_admin_user }}
-          -p {{ mongo_admin_password }}
-          --port {{ mongo_port }}
-          --host {{ ansible_facts['fqdn'] }}'
+        line: "alias mongo={{ mongo_shell_alias_command | quote }}"
         state: present
 
 - name: Register the new shard with mongos
@@ -315,7 +313,7 @@
   tasks:
     - name: Add new shard to the cluster if needed
       shell: |
-        mongosh admin {{ mongo_tls_flags }} -u {{ mongo_admin_user }} -p {{ mongo_admin_password }} --port {{ mongos_port }} --host {{ groups.mongos | first }} --eval '
+        mongosh admin {{ mongo_tls_flags }} -u {{ mongo_admin_user | quote }} -p {{ mongo_admin_password | quote }} --port {{ mongos_port }} --host {{ groups.mongos | first }} --eval '
           const shardName = "{{ cluster }}-{{ group_names[0] }}";
           const shardConn = shardName + "/{{ ansible_facts["fqdn"] }}:{{ mongo_port }}";
           if (!db.adminCommand({ listShards: 1 }).shards.some(s => s._id === shardName)) {

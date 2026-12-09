@@ -9,7 +9,7 @@
       ansible.builtin.shell: >-
         mongosh admin --quiet --host localhost --port {{ mongo_port }}
         {% if use_tls | default(false) | bool %}--tls --tlsCAFile {{ CAFile }} --tlsCertificateKeyFile {{ clientCertificateKeyFile }}{% endif %}
-        -u {{ mongo_admin_user }} -p {{ mongo_admin_password }} --eval 'db.version()'
+        -u {{ mongo_admin_user | quote }} -p {{ mongo_admin_password | quote }} --eval 'db.version()'
       register: pcsm_mongodb_version
       changed_when: false
       no_log: true
@@ -39,7 +39,7 @@
       ansible.builtin.shell: >-
         mongosh admin --quiet --host localhost --port {{ mongo_port }}
         {% if use_tls | default(false) | bool %}--tls --tlsCAFile {{ CAFile }} --tlsCertificateKeyFile {{ clientCertificateKeyFile }}{% endif %}
-        -u {{ mongo_admin_user }} -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }} -p {{ mongo_admin_password | quote }}
         --eval 'const admin=db.getSiblingDB("admin"); const user={pwd:process.env.PCSM_PASSWORD,roles:["backup","clusterMonitor","readAnyDatabase"]}; if(admin.getUser("pcsm-source")){admin.updateUser("pcsm-source",user)}else{admin.createUser({user:"pcsm-source",...user})}'
       environment:
         PCSM_PASSWORD: "{{ pcsm_source_password }}"
@@ -81,7 +81,7 @@
       ansible.builtin.shell: >-
         mongosh admin --quiet --host localhost --port {{ mongo_port }}
         {% if use_tls | default(false) | bool %}--tls --tlsCAFile {{ CAFile }} --tlsCertificateKeyFile {{ clientCertificateKeyFile }}{% endif %}
-        -u {{ mongo_admin_user }} -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }} -p {{ mongo_admin_password | quote }}
         --eval 'const admin=db.getSiblingDB("admin"); const user={pwd:process.env.PCSM_PASSWORD,roles:["restore","clusterMonitor","clusterManager","readWriteAnyDatabase"]}; if(admin.getUser("pcsm-target")){admin.updateUser("pcsm-target",user)}else{admin.createUser({user:"pcsm-target",...user})}'
       environment:
         PCSM_PASSWORD: "{{ pcsm_target_password }}"

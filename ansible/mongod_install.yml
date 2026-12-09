@@ -225,7 +225,10 @@
         mongosh admin {{ mongo_tls_flags }}
         --port {{ mongo_port }}
         --host 127.0.0.1
-        --eval 'db.createUser({user:"{{ mongo_admin_user }}",pwd:"{{ mongo_admin_password }}",roles:["root"]})'
+        --eval 'db.createUser({user:process.env.MONGO_ADMIN_USER,pwd:process.env.MONGO_ADMIN_PASSWORD,roles:["root"]})'
+      environment:
+        MONGO_ADMIN_USER: "{{ mongo_admin_user }}"
+        MONGO_ADMIN_PASSWORD: "{{ mongo_admin_password }}"
       no_log: true
       register: root_user_result
       changed_when: root_user_result.rc == 0
@@ -242,8 +245,8 @@
     - name: Create PBM and PMM users
       shell: >
         mongosh admin {{ mongo_tls_flags }}
-        -u {{ mongo_admin_user }}
-        -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }}
+        -p {{ mongo_admin_password | quote }}
         --port {{ mongo_port }}
         --host {{ ansible_facts['fqdn'] }}
         < /tmp/createUsers.js
@@ -263,8 +266,8 @@
     - name: Create LDAP external users
       shell: >
         mongosh admin {{ mongo_tls_flags }}
-        -u {{ mongo_admin_user }}
-        -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }}
+        -p {{ mongo_admin_password | quote }}
         --port {{ mongo_port }}
         --host {{ ansible_facts['fqdn'] }}
         < /tmp/createLdapUsers.js
@@ -277,10 +280,5 @@
     - name: Configure mongo shell alias
       lineinfile:
         path: /etc/profile
-        line: >
-          alias mongo='mongosh admin {{ mongo_tls_flags }}
-          -u {{ mongo_admin_user }}
-          -p {{ mongo_admin_password }}
-          --port {{ mongo_port }}
-          --host {{ ansible_facts['fqdn'] }}'
+        line: "alias mongo={{ mongo_shell_alias_command | quote }}"
         state: present

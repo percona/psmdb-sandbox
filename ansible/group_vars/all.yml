@@ -233,6 +233,14 @@ mongo_tls_flags: >-
   --tlsAllowInvalidCertificates
   {% endif %}
 
+# Command behind the `mongo` alias in /etc/profile; quote it again when writing the alias.
+mongo_shell_alias_command: >-
+  mongosh admin {{ mongo_tls_flags }}
+  -u {{ mongo_admin_user | quote }}
+  -p {{ mongo_admin_password | quote }}
+  --port {{ mongo_port }}
+  --host {{ ansible_facts['fqdn'] }}
+
 ##########################
 ## Data-at-rest Encryption
 ##########################
@@ -281,6 +289,7 @@ pmm_server_pwd: admin
 # case, a number and a special character), which rejects the default "admin".
 # Keep it off so the sandbox default works; set to true to enforce the policy.
 pmm_server_password_policy: false
+pmm_server_url: "https://{{ pmm_server_user }}:{{ pmm_server_pwd }}@{{ hostvars[groups['pmm'][0]].ansible_facts['fqdn'] }}:{{ pmm_external_port }}"
 # Seconds PMM clients wait for the PMM server API before registering. The UI
 # sets up the PMM server in parallel with the MongoDB hosts.
 pmm_server_wait_timeout: 600
