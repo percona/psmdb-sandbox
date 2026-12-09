@@ -2197,11 +2197,13 @@
           <div class="form-group">
             <label for="cred_mongo_admin_user">MongoDB Root User <span class="field-tip" data-tip="MongoDB admin username passed to Ansible as mongo_admin_user.">ⓘ</span></label>
             <input type="text" id="cred_mongo_admin_user" name="cred_mongo_admin_user"
+                   pattern="[A-Za-z0-9_.~\-]{1,64}" maxlength="64" title="Letters, digits, or the characters _ . ~ -"
                    value="{{index .Config.AnsibleVars "mongo_admin_user"}}" placeholder="root">
           </div>
           <div class="form-group">
             <label for="cred_mongo_admin_password">MongoDB Root Password <span class="field-tip" data-tip="MongoDB admin password passed to Ansible as mongo_admin_password. Leave blank to use the default.">ⓘ</span></label>
             <input type="password" id="cred_mongo_admin_password" name="cred_mongo_admin_password"
+                   pattern="[A-Za-z0-9_.~\-]{1,64}" maxlength="64" title="Letters, digits, or the characters _ . ~ -"
                    value="{{index .Config.AnsibleVars "mongo_admin_password"}}" placeholder="percona"
                    autocomplete="new-password">
           </div>
@@ -2234,11 +2236,13 @@
           <div class="form-group">
             <label for="cred_pbm_agent_user">PBM Agent User <span class="field-tip" data-tip="Username for the PBM backup agent (passed as pbm_agent_user).">ⓘ</span></label>
             <input type="text" id="cred_pbm_agent_user" name="cred_pbm_agent_user"
+                   pattern="[A-Za-z0-9_.~\-]{1,64}" maxlength="64" title="Letters, digits, or the characters _ . ~ -"
                    value="{{index .Config.AnsibleVars "pbm_agent_user"}}" placeholder="pbm">
           </div>
           <div class="form-group">
             <label for="cred_pbmpwd">PBM Agent Password <span class="field-tip" data-tip="Password for the PBM backup agent (passed as pbmpwd).">ⓘ</span></label>
             <input type="password" id="cred_pbmpwd" name="cred_pbmpwd"
+                   pattern="[A-Za-z0-9_.~\-]{1,64}" maxlength="64" title="Letters, digits, or the characters _ . ~ -"
                    value="{{index .Config.AnsibleVars "pbmpwd"}}" placeholder="secretpwd"
                    autocomplete="new-password">
           </div>

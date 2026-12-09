@@ -46,6 +46,9 @@ ldap_servers  = {}
 
 Apply it with `terraform apply -var-file=minimum.tfvars`.
 
+`mongodb_root_password` may contain only letters, digits, `_`, `.`, `~` and `-`
+(up to 64 characters), because it is passed to `mongosh` in shell commands.
+
 ### Image architecture
 
 Image pulls and custom builds use the Docker daemon's native platform by default,

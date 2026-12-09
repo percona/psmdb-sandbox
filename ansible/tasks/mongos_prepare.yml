@@ -80,12 +80,7 @@
 - name: Configure mongo shell alias
   lineinfile:
     path: /etc/profile
-    line: >
-      alias mongo='mongosh admin {{ mongo_tls_flags }}
-      -u {{ mongo_admin_user }}
-      -p {{ mongo_admin_password }}
-      --port {{ mongo_port }}
-      --host {{ ansible_facts['fqdn'] }}'
+    line: "alias mongo={{ mongo_shell_alias_command | quote }}"
     state: present
 
 - name: Set up shared mongo keyfile

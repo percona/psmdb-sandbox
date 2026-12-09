@@ -38,7 +38,7 @@
       when: pmm_enabled | bool
 
     - name: Point pmm-agent to the PMM server
-      shell: pmm-admin config --server-url=https://{{ pmm_server_user }}:{{ pmm_server_pwd }}@{{ hostvars[groups['pmm'][0]].ansible_facts['fqdn'] }}:{{ pmm_external_port }} --server-insecure-tls --force
+      shell: pmm-admin config --server-url={{ pmm_server_url | quote }} --server-insecure-tls --force
       register: pmm_config_result
       retries: 3
       delay: 1
@@ -56,7 +56,7 @@
         --port={{ mongo_port }}
         --tls-skip-verify
         {% if arbiter is not defined %}
-        --username={{ mongodb_pmm_user }} --password='{{ mongodb_pmm_user_pwd }}'
+        --username={{ mongodb_pmm_user | quote }} --password={{ mongodb_pmm_user_pwd | quote }}
         {% if use_tls | bool %}
         --tls --tls-certificate-key-file={{ certificateKeyFile }} --tls-ca-file={{ CAFile }}
         {% endif %}
@@ -185,7 +185,7 @@
     - name: Point PCSM pmm-agent to the PMM server
       ansible.builtin.shell: >-
         pmm-admin config
-        --server-url=https://{{ pmm_server_user }}:{{ pmm_server_pwd }}@{{ hostvars[groups['pmm'][0]].ansible_facts['fqdn'] }}:{{ pmm_external_port }}
+        --server-url={{ pmm_server_url | quote }}
         --server-insecure-tls --force
       no_log: true
       register: pcsm_pmm_config_result

@@ -138,6 +138,10 @@ func environmentProfilesHandler(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 400, err.Error())
 		return
 	}
+	if err := validateAnsibleVars(profile.Config); err != nil {
+		jsonError(w, 400, err.Error())
+		return
+	}
 	for _, existing := range profiles {
 		if existing.Platform == profile.Platform && strings.EqualFold(existing.Name, profile.Name) {
 			jsonError(w, 409, "A profile with this name already exists; choose a new name")

@@ -43,8 +43,8 @@
     - name: Discover existing replica set members
       shell: >
         mongosh admin {{ mongo_tls_flags }}
-        -u {{ mongo_admin_user }}
-        -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }}
+        -p {{ mongo_admin_password | quote }}
         --port {{ mongo_port }}
         --host 127.0.0.1
         --quiet
@@ -308,8 +308,8 @@
     - name: Discover current primary
       shell: >
         mongosh admin {{ mongo_tls_flags }}
-        -u {{ mongo_admin_user }}
-        -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }}
+        -p {{ mongo_admin_password | quote }}
         --port {{ mongo_port }}
         --host 127.0.0.1
         --quiet
@@ -323,8 +323,8 @@
     - name: Add new data-bearing members to the replica set
       shell: >
         mongosh admin {{ mongo_tls_flags }}
-        -u {{ mongo_admin_user }}
-        -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }}
+        -p {{ mongo_admin_password | quote }}
         --port {{ mongo_port }}
         --host {{ current_primary_cmd.stdout.split(':')[0] }}
         --eval 'rs.add({ host: "{{ hostvars[item].ansible_facts["fqdn"] }}:{{ mongo_port }}", priority: 1 })'
@@ -338,8 +338,8 @@
     - name: Wait for new members to become SECONDARY
       shell: >
         mongosh admin {{ mongo_tls_flags }}
-        -u {{ mongo_admin_user }}
-        -p {{ mongo_admin_password }}
+        -u {{ mongo_admin_user | quote }}
+        -p {{ mongo_admin_password | quote }}
         --port {{ mongo_port }}
         --host {{ current_primary_cmd.stdout.split(':')[0] }}
         --quiet
