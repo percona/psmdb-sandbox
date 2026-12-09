@@ -59,6 +59,7 @@ UI_REPO_DIR=/path/to/mongo_terraform_ansible ./psmdb-sandbox
 |---------------|-------------------|----------------------------------------------------------------|
 | `PORT`        | `5001`            | TCP port to listen on                                          |
 | `UI_HOST`     | `127.0.0.1`       | Bind address; use `0.0.0.0` to listen on all interfaces        |
+| `UI_ALLOWED_HOSTS` | empty | Comma-separated host names accepted in the `Host` header, besides `localhost`, IP addresses, and `UI_HOST` |
 | `UI_REPO_DIR` | required | Repository root containing `terraform/` and `ansible/` |
 | `UI_DATA_DIR` | `./data` | Writable directory for state, settings, jobs, and secrets |
 
@@ -466,6 +467,19 @@ To stop other websites from driving the UI through your browser, the server reje
 
 Scripts that call the API without browser headers keep working. A reverse proxy in
 front of the UI must preserve the original `Host` header.
+
+To block DNS rebinding, every request (including `GET`) must use `localhost`, an IP
+address, or the `UI_HOST` value in its `Host` header. Requests for any other host name
+get `421 Misdirected Request`. If you reach the UI by a host name, such as through a
+reverse proxy or a DNS alias, list it in `UI_ALLOWED_HOSTS`:
+
+```bash
+UI_ALLOWED_HOSTS=sandbox.example.com,sandbox ./psmdb-sandbox
+```
+
+File names built from cluster and replica set names are also checked before the UI reads
+or deletes them, so a name that contains a path separator or glob character is ignored
+even if it is already in `environments.json`.
 
 Cluster and replica set names must match `^[a-z0-9][a-z0-9-]{0,30}$` (lowercase
 letters, digits, and hyphens, up to 31 characters) and be unique across both kinds.

@@ -48,6 +48,48 @@ func TestSameOriginOnly(t *testing.T) {
 	}
 }
 
+func TestAllowedHostsOnly(t *testing.T) {
+	handler := allowedHostsOnly(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}), []string{" Sandbox.Lan ", ""})
+	cases := []struct {
+		host string
+		want int
+	}{
+		{"127.0.0.1:5001", http.StatusNoContent},
+		{"localhost:5001", http.StatusNoContent},
+		{"LOCALHOST", http.StatusNoContent},
+		{"[::1]:5001", http.StatusNoContent},
+		{"10.0.0.5:5001", http.StatusNoContent},
+		{"sandbox.lan:5001", http.StatusNoContent},
+		{"", http.StatusNoContent},
+		{"rebind.evil.example:5001", http.StatusMisdirectedRequest},
+		{"localhost.evil.example", http.StatusMisdirectedRequest},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodGet, "/api/environment/rd1/inventory", nil)
+		req.Host = tc.host
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != tc.want {
+			t.Errorf("Host %q: status = %d, want %d", tc.host, rec.Code, tc.want)
+		}
+	}
+}
+
+func TestSafeFileName(t *testing.T) {
+	for _, name := range []string{"rs01", "env1_inventory_cl01", "pbm-storage.conf.rs01", "a..b"} {
+		if !safeFileName(name) {
+			t.Errorf("safeFileName(%q) = false, want true", name)
+		}
+	}
+	for _, name := range []string{"", ".", "..", "../etc/passwd", "env_inventory_../../x", `a\b`, "rs*", "rs?", "rs[0]", "a\x00b"} {
+		if safeFileName(name) {
+			t.Errorf("safeFileName(%q) = true, want false", name)
+		}
+	}
+}
+
 func TestSameHost(t *testing.T) {
 	cases := []struct {
 		origin, host string
