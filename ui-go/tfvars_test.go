@@ -67,10 +67,11 @@ func TestWriteTfvarsCloudTLS(t *testing.T) {
 
 func TestTopologyAnsibleVarsOverrideTLSPerInventory(t *testing.T) {
 	cfg := Config{
-		PmmImage:    " pmm:test ",
-		AnsibleVars: map[string]string{"use_tls": "wrong", "custom": "value"},
-		Clusters:    map[string]ClusterConfig{"secure": {UseTLS: boolPtr(true)}},
-		Replsets:    map[string]ReplsetConfig{"plain": {UseTLS: boolPtr(false)}},
+		PmmImage:     " pmm:test ",
+		VaultVersion: "{{ lookup('pipe','id') }}",
+		AnsibleVars:  map[string]string{"use_tls": "wrong", "custom": "value"},
+		Clusters:     map[string]ClusterConfig{"secure": {UseTLS: boolPtr(true)}},
+		Replsets:     map[string]ReplsetConfig{"plain": {UseTLS: boolPtr(false)}},
 	}
 
 	secure := topologyAnsibleVars(cfg, "chaos", "secure", map[string]string{"step": "cert"})
@@ -81,7 +82,9 @@ func TestTopologyAnsibleVarsOverrideTLSPerInventory(t *testing.T) {
 	if value, ok := plain["use_tls"].(bool); !ok || value {
 		t.Fatalf("plain topology use_tls = %#v, want boolean false", plain["use_tls"])
 	}
-	if secure["pmm_image"] != "pmm:test" || !reflect.DeepEqual(secure["custom"], ansibleUnsafe("value")) || secure["step"] != "cert" {
+	if !reflect.DeepEqual(secure["pmm_image"], ansibleUnsafe("pmm:test")) ||
+		!reflect.DeepEqual(secure["vault_version"], ansibleUnsafe("{{ lookup('pipe','id') }}")) ||
+		!reflect.DeepEqual(secure["custom"], ansibleUnsafe("value")) || secure["step"] != "cert" {
 		t.Fatalf("unexpected runtime variables: %#v", secure)
 	}
 }

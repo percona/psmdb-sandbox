@@ -26,6 +26,11 @@ func TestAuthTokenForHost(t *testing.T) {
 	if _, err := authTokenForHost("0.0.0.0", "short"); err == nil {
 		t.Error("short token accepted")
 	}
+	for _, token := range []string{"0123456789abcdef;extra", "0123456789abcdef extra", "0123456789abcdef+extra", `0123456789abcdef"extra`} {
+		if _, err := authTokenForHost("0.0.0.0", token); err == nil {
+			t.Errorf("token %q that cannot round-trip through the login URL and cookie accepted", token)
+		}
+	}
 	if token, _ := authTokenForHost("127.0.0.1", testAuthToken); token != testAuthToken {
 		t.Error("token on a loopback bind was ignored")
 	}

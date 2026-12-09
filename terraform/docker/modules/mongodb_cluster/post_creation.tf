@@ -1,3 +1,8 @@
+locals {
+  # Quoted so the shell does not expand a leading ~ in the credentials.
+  mongosh_root_auth = "-u '${var.mongodb_root_user}' -p '${var.mongodb_root_password}'"
+}
+
 # Initialize Config server replica set 
 resource "null_resource" "initiate_cfg_replset" {
   depends_on = [docker_container.cfg]
@@ -63,7 +68,7 @@ resource "null_resource" "initiate_cfg_replset" {
   # Create user for PBM on config servers
   provisioner "local-exec" {
     command = <<-EOT
-      docker exec -i ${docker_container.cfg[local.cfg_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin -u ${var.mongodb_root_user} -p ${var.mongodb_root_password} --port ${var.configsvr_port} --eval '
+      docker exec -i ${docker_container.cfg[local.cfg_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin ${local.mongosh_root_auth} --port ${var.configsvr_port} --eval '
         db.createRole({
           "role": "pbmAnyAction",
           "privileges": [
@@ -90,7 +95,7 @@ resource "null_resource" "initiate_cfg_replset" {
   provisioner "local-exec" {
     command = <<-EOT
       if test "${var.enable_mongot}" = "true"; then
-        docker exec -i ${docker_container.cfg[local.cfg_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin -u ${var.mongodb_root_user} -p ${var.mongodb_root_password} --port ${var.configsvr_port} --eval '
+        docker exec -i ${docker_container.cfg[local.cfg_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin ${local.mongosh_root_auth} --port ${var.configsvr_port} --eval '
           if (!db.getUser("${var.mongodb_mongot_user}")) {
             db.createUser({
               user: "${var.mongodb_mongot_user}",
@@ -106,7 +111,7 @@ resource "null_resource" "initiate_cfg_replset" {
   # Create user for PMM on config servers
   provisioner "local-exec" {
     command = <<-EOT
-      docker exec -i ${docker_container.cfg[local.cfg_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin -u ${var.mongodb_root_user} -p ${var.mongodb_root_password} --port ${var.configsvr_port} --eval '
+      docker exec -i ${docker_container.cfg[local.cfg_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin ${local.mongosh_root_auth} --port ${var.configsvr_port} --eval '
         db.createRole({
           role: "pmmMonitor",
           privileges: [{
@@ -220,7 +225,7 @@ resource "null_resource" "create_users" {
   # Create user for PBM on the shards
   provisioner "local-exec" {
     command = <<-EOT
-      docker exec -i ${docker_container.shard["shard${each.key}svr0"].name} mongosh ${local.mongo_tls_flags} admin -u ${var.mongodb_root_user} -p ${var.mongodb_root_password} --port ${var.shardsvr_port} --eval '
+      docker exec -i ${docker_container.shard["shard${each.key}svr0"].name} mongosh ${local.mongo_tls_flags} admin ${local.mongosh_root_auth} --port ${var.shardsvr_port} --eval '
         db.createRole({
           "role": "pbmAnyAction",
           "privileges": [
@@ -247,7 +252,7 @@ resource "null_resource" "create_users" {
   provisioner "local-exec" {
     command = <<-EOT
       if test "${var.enable_mongot}" = "true"; then
-        docker exec -i ${docker_container.shard["shard${each.key}svr0"].name} mongosh ${local.mongo_tls_flags} admin -u ${var.mongodb_root_user} -p ${var.mongodb_root_password} --port ${var.shardsvr_port} --eval '
+        docker exec -i ${docker_container.shard["shard${each.key}svr0"].name} mongosh ${local.mongo_tls_flags} admin ${local.mongosh_root_auth} --port ${var.shardsvr_port} --eval '
           if (!db.getUser("${var.mongodb_mongot_user}")) {
             db.createUser({
               user: "${var.mongodb_mongot_user}",
@@ -263,7 +268,7 @@ resource "null_resource" "create_users" {
   # Create user for PMM on the shards
   provisioner "local-exec" {
     command = <<-EOT
-      docker exec -i ${docker_container.shard["shard${each.key}svr0"].name} mongosh ${local.mongo_tls_flags} admin -u ${var.mongodb_root_user} -p ${var.mongodb_root_password} --port ${var.shardsvr_port} --eval '
+      docker exec -i ${docker_container.shard["shard${each.key}svr0"].name} mongosh ${local.mongo_tls_flags} admin ${local.mongosh_root_auth} --port ${var.shardsvr_port} --eval '
         db.createRole({
           "role": "pmmMonitor",
           "privileges": [{
@@ -308,7 +313,7 @@ resource "null_resource" "change_default_write_concern" {
   ]
   provisioner "local-exec" {
     command = <<-EOT
-      docker exec -i ${docker_container.mongos[local.mongos_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin -u ${var.mongodb_root_user} -p ${var.mongodb_root_password} --eval '
+      docker exec -i ${docker_container.mongos[local.mongos_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin ${local.mongosh_root_auth} --eval '
         db.adminCommand({
           "setDefaultRWConcern" : 1,
           "defaultWriteConcern" : { "w" : 1 },
@@ -339,7 +344,7 @@ resource "null_resource" "add_shard" {
   ]
   provisioner "local-exec" {
     command = <<-EOT
-      docker exec -i ${docker_container.mongos[local.mongos_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin -u ${var.mongodb_root_user} -p ${var.mongodb_root_password} --eval '
+      docker exec -i ${docker_container.mongos[local.mongos_member_keys[0]].name} mongosh ${local.mongo_tls_flags} admin ${local.mongosh_root_auth} --eval '
         const shardName = "${self.triggers.shard_name}";
         const shardConn = shardName + "/${self.triggers.shard_host}";
         if (!db.adminCommand({ listShards: 1 }).shards.some(s => s._id === shardName)) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -12,6 +13,9 @@ const (
 	authCookieName     = "psmdb_sandbox_token"
 	minAuthTokenLength = 16
 )
+
+// authTokenRe keeps the token unchanged in the login URL query, the cookie and the Authorization header.
+var authTokenRe = regexp.MustCompile(`^[A-Za-z0-9_.~-]+$`)
 
 func isLoopbackHost(host string) bool {
 	if host == "localhost" {
@@ -32,6 +36,9 @@ func authTokenForHost(host, token string) (string, error) {
 	}
 	if len(token) < minAuthTokenLength {
 		return "", fmt.Errorf("UI_AUTH_TOKEN must be at least %d characters", minAuthTokenLength)
+	}
+	if !authTokenRe.MatchString(token) {
+		return "", fmt.Errorf("UI_AUTH_TOKEN may contain only letters, digits and the characters _ . ~ -")
 	}
 	return token, nil
 }

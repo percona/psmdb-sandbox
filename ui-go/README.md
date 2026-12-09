@@ -60,7 +60,7 @@ UI_REPO_DIR=/path/to/mongo_terraform_ansible ./psmdb-sandbox
 | `PORT`        | `5001`            | TCP port to listen on                                          |
 | `UI_HOST`     | `127.0.0.1`       | Bind address; use `0.0.0.0` to listen on all interfaces        |
 | `UI_ALLOWED_HOSTS` | empty | Comma-separated host names accepted in the `Host` header, besides `localhost`, IP addresses, and `UI_HOST` |
-| `UI_AUTH_TOKEN` | empty | Token required on every request; mandatory when `UI_HOST` is not a loopback address (minimum 16 characters) |
+| `UI_AUTH_TOKEN` | empty | Token required on every request; mandatory when `UI_HOST` is not a loopback address (minimum 16 characters: letters, digits, `_ . ~ -`) |
 | `UI_REPO_DIR` | required | Repository root containing `terraform/` and `ansible/` |
 | `UI_DATA_DIR` | `./data` | Writable directory for state, settings, jobs, and secrets |
 
