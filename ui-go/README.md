@@ -73,21 +73,23 @@ xattr -d com.apple.quarantine psmdb-sandbox
 
 ### Upgrading
 
-Stop the UI and extract the new release over the existing directory:
+Stop the UI and extract the new release over the existing directory, from the
+directory that contains `psmdb-sandbox/`:
 
 ```bash
 tar -xzf psmdb-sandbox_<new-version>_<os>_<arch>.tar.gz
 ```
 
 Extracting in place replaces the code and keeps the files the UI created, since the
-archive contains no state. If you extract into a fresh directory instead, copy these
-from the old one before starting the new UI, or it will not know about your
-environments:
+archive contains no state.
 
-- `data/`
-- `terraform/<platform>/*.tfstate*` and `*.tfvars`
-- `terraform/<platform>/*_inventory_*` and `*_ssh_config_*`
-- `terraform/<platform>/.terraform/` (optional; `terraform init` recreates it)
+Keep the installation at the same absolute path. Settings, `.tfvars` files,
+inventories, SSH configs, and Terraform state record absolute paths inside it, such as
+uploaded SSH keys under `data/secrets/` and Vault material, so copying them into a
+directory at a different path leaves those references pointing at the old location.
+To start from a clean copy, move the old directory aside, extract the new release at
+the original path, and move `data/` and the generated `terraform/<platform>/` files
+(`*.tfstate*`, `*.tfvars`, `*_inventory_*`, `*_ssh_config_*`) back into it.
 
 ## Run from source
 

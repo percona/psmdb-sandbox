@@ -41,9 +41,11 @@ mkdir -p "$bundle"
 
 git -C "$repo_root" archive --format=tar HEAD terraform ansible scripts docs README.md LICENSE |
   tar -x -C "$bundle"
+mkdir -p "$stage/src"
+git -C "$repo_root" archive --format=tar HEAD ui-go | tar -x -C "$stage/src"
 
 (
-  cd "$repo_root/ui-go"
+  cd "$stage/src/ui-go"
   CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath \
     -ldflags "-s -w -X main.version=$version" \
     -o "$bundle/psmdb-sandbox" .
