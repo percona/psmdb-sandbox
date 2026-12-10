@@ -49,18 +49,20 @@ func markEnvironmentDestroyed(env *Environment) {
 	env.Status = "deleted"
 	env.LastAppliedConfig = nil
 	env.HostIPs = nil
+	env.ImageVersions = nil
 }
 
 // withoutStaleAppliedConfig returns env with LastAppliedConfig dropped when
 // the environment has been destroyed. Records destroyed before
 // markEnvironmentDestroyed existed still carry the old snapshot.
 func withoutStaleAppliedConfig(env *Environment) *Environment {
-	if env == nil || env.Status != "deleted" || (env.LastAppliedConfig == nil && env.HostIPs == nil) {
+	if env == nil || env.Status != "deleted" || (env.LastAppliedConfig == nil && env.HostIPs == nil && env.ImageVersions == nil) {
 		return env
 	}
 	copy := *env
 	copy.LastAppliedConfig = nil
 	copy.HostIPs = nil
+	copy.ImageVersions = nil
 	return &copy
 }
 
@@ -75,6 +77,7 @@ func removeEnvironmentArtifacts(envID string, env *Environment) {
 		removeManagedChaosTokenFile(env.Config.ChaosApiTokenPath)
 	}
 	removeClusterSyncSecrets(envID)
+	os.Remove(pmmVersionFile(envID))
 	os.Remove(tfvarsPath(envID, env.Platform))
 	os.Remove(tfstatePath(envID, env.Platform))
 	os.Remove(tfstateBackupPath(envID, env.Platform))

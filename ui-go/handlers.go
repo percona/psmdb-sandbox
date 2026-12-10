@@ -1477,6 +1477,7 @@ func saveEnvironmentHandler(w http.ResponseWriter, r *http.Request) {
 		env.LastJobID = existing.LastJobID
 		env.LastAppliedConfig = existing.LastAppliedConfig
 		env.HostIPs = existing.HostIPs
+		env.ImageVersions = existing.ImageVersions
 		env.History = existing.History
 	}
 	saveStatus := http.StatusInternalServerError
@@ -1492,6 +1493,7 @@ func saveEnvironmentHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		if current := latest[payload.EnvID]; current != nil {
 			env.HostIPs = current.HostIPs
+			env.ImageVersions = current.ImageVersions
 		}
 		latest[payload.EnvID] = env
 		return nil
@@ -1838,6 +1840,9 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 		if len(vaultTopologies(env.Config)) > 0 {
 			effectiveVars["vault_controller_dir"] = vaultControllerDir(envID)
 		}
+		if filepath.Base(playbookPath) == "main.yml" {
+			effectiveVars["pmm_version_file"] = pmmVersionFile(envID)
+		}
 		if len(effectiveVars) > 0 {
 			encoded, _ := json.Marshal(effectiveVars)
 			extraVarsArg = " --extra-vars " + shellQuote(string(encoded))
@@ -2172,6 +2177,10 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 		defer release()
 		durationSecs := int64(time.Since(startedAtTime).Seconds())
 		destroyed := false
+		var imageVersions map[string]string
+		if status == "success" && (action == "deploy" || action == "configure") {
+			imageVersions = resolveImageVersions(envID, platform, *configAtStart)
+		}
 		if err := updateState(func(st map[string]*Environment) error {
 			e, exists := st[envID]
 			if !exists || e.LastJobID != jobID {
@@ -2215,6 +2224,7 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 					e.Status = "provisioned"
 				case "deploy", "configure":
 					e.Status = "running"
+					e.ImageVersions = imageVersions
 					if action == "deploy" {
 						e.LastAppliedConfig = cloneConfig(*configAtStart)
 						if !e.Config.ClusterSync.Enabled {
@@ -2244,6 +2254,7 @@ func environmentActionHandler(w http.ResponseWriter, r *http.Request) {
 				cleanupDockerModuleArtifacts(*configAtStart)
 			}
 			removeClusterSyncSecrets(envID)
+			os.Remove(pmmVersionFile(envID))
 			os.RemoveAll(vaultControllerDir(envID))
 			if removeDefinition {
 				removeEnvironmentArtifacts(envID, env)

@@ -506,3 +506,32 @@
       delay: 10
       changed_when: false
       when: pmm_extensions_enabled | bool
+
+    # The UI shows this instead of floating image tags such as latest.
+    - name: Read PMM server version
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - pmm-server
+          - pmm-managed
+          - --version
+      register: pmm_server_version
+      changed_when: false
+      failed_when: false
+      when:
+        - pmm_enabled | bool
+        - pmm_version_file is defined
+
+    - name: Record PMM server version on the controller
+      ansible.builtin.copy:
+        content: "{{ pmm_server_version.stdout }}\n{{ pmm_server_version.stderr }}\n"
+        dest: "{{ pmm_version_file }}"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+      run_once: true
+      when:
+        - pmm_enabled | bool
+        - pmm_version_file is defined
+        - pmm_server_version.rc | default(1) == 0

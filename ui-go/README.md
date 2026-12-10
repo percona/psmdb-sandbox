@@ -158,6 +158,12 @@ environments, which are hidden by default. The **⋯** menu on each row offers
 **Duplicate** and **Remove**. Click a row to manage it. **Settings** opens
 provider credentials and SSH configuration.
 
+For container images, the versions are read from the running containers after
+each successful deploy, so a floating tag such as `latest` or `8.0` shows the
+real version (for example `8.0.32-14`). This covers PSMDB, PBM and PMM Server on
+Docker, and the PMM Server container on cloud and VM platforms. Until an
+environment has been deployed, the list shows the configured tag.
+
 ![Environment list](static/readme/environment-list.png)
 
 ### Environment detail

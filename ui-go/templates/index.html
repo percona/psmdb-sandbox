@@ -34,8 +34,8 @@
     <tbody id="env-tbody">
       {{range .Environments}}
       {{$docker := eq .Env.Platform "docker"}}
-      {{$pbm := ""}}{{if $docker}}{{$pbm = imageTag (dockerPbmImage .Env.Config)}}{{else}}{{$pbm = pbmPackageLabel .Env.Config}}{{end}}
-      {{$pmm := ""}}{{if $docker}}{{$pmm = imageTag (dockerPmmImage .Env.Config)}}{{else if boolDefault .Env.Config.EnablePmm false}}{{if .Env.Config.PmmImage}}{{$pmm = imageTag .Env.Config.PmmImage}}{{else}}{{$pmm = "latest"}}{{end}}{{end}}
+      {{$pbm := ""}}{{if $docker}}{{$pbm = imageVersion .Env.ImageVersions (dockerPbmImage .Env.Config)}}{{else}}{{$pbm = pbmPackageLabel .Env.Config}}{{end}}
+      {{$pmm := ""}}{{if $docker}}{{$pmm = imageVersion .Env.ImageVersions (dockerPmmImage .Env.Config)}}{{else if boolDefault .Env.Config.EnablePmm false}}{{$pmm = imageVersion .Env.ImageVersions (cloudPmmImage .Env.Config)}}{{end}}
       <tr class="env-row{{if eq .Env.Status "deleted"}} env-row-deleted{{end}}"
           data-env-id="{{.ID}}" data-status="{{.Env.Status}}"
           data-platform="{{.Env.Platform}}" data-created="{{.Env.CreatedAt}}">
@@ -54,7 +54,7 @@
         </td>
         <td class="env-nowrap">{{topologySummary .Env.Config}}</td>
         <td class="env-nowrap">
-          <div>{{if $docker}}PSMDB {{imageTag (dockerPsmdbImage .Env.Config)}}{{else}}{{mongodbPackageLabel .Env.Config}}{{end}}</div>
+          <div>{{if $docker}}PSMDB {{imageVersion .Env.ImageVersions (dockerPsmdbImage .Env.Config)}}{{else}}{{mongodbPackageLabel .Env.Config}}{{end}}</div>
           {{if or (and $pbm (ne $pbm "—")) (and $pmm (ne $pmm "—"))}}
           <div class="env-sub">{{if and $pbm (ne $pbm "—")}}PBM {{$pbm}}{{end}}{{if and $pbm (ne $pbm "—") $pmm (ne $pmm "—")}} · {{end}}{{if and $pmm (ne $pmm "—")}}PMM {{$pmm}}{{end}}</div>
           {{end}}

@@ -76,6 +76,7 @@ var (
 	settingsFile   string
 	jobsDir        string
 	pcsmSecretsDir string
+	versionsDir    string
 )
 
 // ─── Template function map ────────────────────────────────────────────────────
@@ -236,6 +237,8 @@ var funcMap = template.FuncMap{
 		withoutTag = strings.TrimPrefix(withoutTag, "docker.io/")
 		return withoutTag != "percona/pmm-server" && withoutTag != "perconalab/pmm-server"
 	},
+	"imageVersion":        imageVersion,
+	"cloudPmmImage":       cloudPmmImage,
 	"mongodbPackageLabel": mongodbPackageLabel,
 	"pbmPackageLabel":     pbmPackageLabel,
 	"topologySummary":     topologySummary,
@@ -439,8 +442,12 @@ func configurePaths() error {
 	settingsFile = filepath.Join(dataDir, "settings.json")
 	jobsDir = filepath.Join(dataDir, "jobs")
 	pcsmSecretsDir = filepath.Join(dataDir, "secrets", "pcsm")
+	versionsDir = filepath.Join(dataDir, "versions")
 	if err := os.MkdirAll(jobsDir, 0755); err != nil {
 		return fmt.Errorf("create jobs directory: %w", err)
+	}
+	if err := os.MkdirAll(versionsDir, 0755); err != nil {
+		return fmt.Errorf("create versions directory: %w", err)
 	}
 	if err := os.MkdirAll(pcsmSecretsDir, 0700); err != nil {
 		return fmt.Errorf("create PCSM secrets directory: %w", err)

@@ -362,6 +362,9 @@ type Environment struct {
 	// that the UI can continue to display addresses even when containers are
 	// stopped (and docker inspect returns an empty IP).
 	HostIPs map[string]string `json:"host_ips,omitempty"`
+	// ImageVersions maps a configured image reference to the version it ran
+	// at the last successful deploy, so floating tags show a real version.
+	ImageVersions map[string]string `json:"image_versions,omitempty"`
 }
 
 // ─── Named pair helpers (sorted map iteration for templates) ──────────────────
