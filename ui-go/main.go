@@ -7,6 +7,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -62,6 +63,9 @@ const defaultAuditFilter = `{ atype: "authCheck", "param.command": { $in: [ "ins
 
 // ─── Globals ──────────────────────────────────────────────────────────────────
 
+// version is set at release build time with -ldflags "-X main.version=...".
+var version = "dev"
+
 var (
 	// Application directories (set in main)
 	repoDir        string
@@ -82,6 +86,7 @@ var funcMap = template.FuncMap{
 		b, err := json.Marshal(v)
 		return template.JS(b), err
 	},
+	"appVersion":    func() string { return version },
 	"upper":         strings.ToUpper,
 	"hasPrefix":     strings.HasPrefix,
 	"join":          strings.Join,
@@ -362,16 +367,44 @@ func absolutePath(path string) (string, error) {
 	return filepath.Abs(filepath.Clean(path))
 }
 
+var executableDir = func() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+		return "", err
+	}
+	return filepath.Dir(exe), nil
+}
+
+func hasRepoLayout(dir string) bool {
+	for _, name := range []string{"terraform", "ansible"} {
+		if info, err := os.Stat(filepath.Join(dir, name)); err != nil || !info.IsDir() {
+			return false
+		}
+	}
+	return true
+}
+
 func configurePaths() error {
 	repo := os.Getenv("UI_REPO_DIR")
+	data := os.Getenv("UI_DATA_DIR")
 	if repo == "" {
-		return fmt.Errorf("UI_REPO_DIR is required")
+		// A release bundle ships terraform/ and ansible/ next to the binary.
+		if dir, err := executableDir(); err == nil && hasRepoLayout(dir) {
+			repo = dir
+			if data == "" {
+				data = filepath.Join(dir, "data")
+			}
+		} else {
+			return fmt.Errorf("UI_REPO_DIR is required")
+		}
 	}
 	var err error
 	if repoDir, err = absolutePath(repo); err != nil {
 		return fmt.Errorf("resolve UI_REPO_DIR: %w", err)
 	}
-	data := os.Getenv("UI_DATA_DIR")
 	if data == "" {
 		data = "./data"
 	}
@@ -598,12 +631,18 @@ func validPlatform(p string) bool {
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 func main() {
+	showVersion := flag.Bool("version", false, "print the version and exit")
+	flag.Parse()
+	if *showVersion {
+		fmt.Println("psmdb-sandbox", version)
+		return
+	}
 	if err := configurePaths(); err != nil {
 		log.Fatal(err)
 	}
 
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
-	slog.Info("starting PSMDB Sandbox", "repoDir", repoDir, "dataDir", filepath.Dir(stateFile))
+	slog.Info("starting PSMDB Sandbox", "version", version, "repoDir", repoDir, "dataDir", filepath.Dir(stateFile))
 	if err := reconcileInterruptedJobs(); err != nil {
 		log.Fatal("recover interrupted jobs: ", err)
 	}

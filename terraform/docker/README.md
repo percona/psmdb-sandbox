@@ -365,13 +365,13 @@ wsl --install -d  Ubuntu
 1. Clone this repository to your machine
 
     ```
-    git clone https://github.com/percona/mongo_terraform_ansible.git
+    git clone https://github.com/percona/psmdb-sandbox.git
     ```
 
 2. Go to the directory
     
     ```
-    cd mongo_terraform_ansible/terraform/docker
+    cd psmdb-sandbox/terraform/docker
     ```
 
 3. Initialize Terraform 

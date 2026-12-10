@@ -73,7 +73,7 @@ OpenTofu may work but is not installed or tested by the repository installer.
 
 1. **Change into this directory:**
    ```bash
-   cd mongo_terraform_ansible/terraform/libvirt
+   cd psmdb-sandbox/terraform/libvirt
    ```
 
 2. **Generate SSH Keys:**

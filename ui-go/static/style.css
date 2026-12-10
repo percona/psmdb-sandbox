@@ -1283,6 +1283,7 @@ tr:last-child td { border-bottom: none; }
   display: flex;
   justify-content: center;
   align-items: center;
+  gap: 1rem;
   padding: 1.5rem;
   margin-top: 2rem;
   border-top: 1px solid var(--color-border);
