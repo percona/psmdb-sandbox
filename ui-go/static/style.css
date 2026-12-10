@@ -1137,8 +1137,14 @@ div.env-sub { margin-top: 0.15rem; }
 }
 .row-menu-list a:hover,
 .row-menu-list button:hover:not(:disabled) { background: var(--color-border); text-decoration: none; }
-.row-menu-list .row-menu-remove { color: var(--color-danger); }
-.row-menu-list .row-menu-remove:disabled { color: var(--color-muted); cursor: not-allowed; }
+.row-menu-list button:disabled { color: var(--color-muted); cursor: not-allowed; }
+.row-menu-list .row-menu-remove:not(:disabled),
+.row-menu-list .row-menu-danger:not(:disabled) { color: var(--color-danger); }
+.row-menu-sep {
+  margin: 0.25rem 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
+}
 .row-menu-hint {
   display: none;
   padding: 0 0.65rem 0.35rem;

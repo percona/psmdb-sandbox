@@ -3,6 +3,7 @@
 <div class="page-header">
   <h1>Environments</h1>
   <div class="page-header-actions">
+    <button class="btn btn-outline" type="button" onclick="location.reload()" title="Reload environments from disk">↻ Refresh</button>
     <button class="btn btn-outline" type="button" onclick="openPlatformSettings()">Settings</button>
     <a href="/new" class="btn btn-primary">+ New Environment</a>
   </div>
@@ -67,6 +68,12 @@
             <summary aria-label="Actions for {{.ID}}" title="Actions">⋯</summary>
             <div class="row-menu-list">
               <a href="/configure/{{.Env.Platform}}?from={{.ID}}" title="Create a new environment from this definition">Duplicate</a>
+              <hr class="row-menu-sep">
+              <button type="button" data-env-action="start" disabled onclick="runEnvAction(this)" title="Start stopped MongoDB services">Start</button>
+              <button type="button" data-env-action="stop" disabled onclick="runEnvAction(this)" title="Stop MongoDB services">Stop</button>
+              <button type="button" data-env-action="restart" disabled onclick="runEnvAction(this)" title="Restart MongoDB services">Restart</button>
+              <button type="button" data-env-action="destroy" class="row-menu-danger" disabled onclick="runEnvAction(this)" title="Permanently destroy all resources for this environment">Destroy</button>
+              <hr class="row-menu-sep">
               <button type="button" class="row-menu-remove" {{if not (or (eq .Env.Status "configured") (eq .Env.Status "deleted") (eq .Env.Status "destroy_success"))}}disabled{{end}} onclick="deleteEnvironment('{{.ID}}', this.closest('tr').dataset.status, '{{.Env.Platform}}')">Remove</button>
               <small class="row-menu-hint">Destroy first to remove</small>
             </div>
@@ -301,6 +308,12 @@ let settingsProfilesBusy = false;
 const ENV_STATUS_POLL_MS = 5000;
 const REMOVABLE_STATUSES = new Set(['configured', 'deleted', 'destroy_success']);
 const DESTROYED_STATUSES = new Set(['deleted', 'destroy_success']);
+const NO_INFRA_STATUSES = new Set(['configured', ...DESTROYED_STATUSES]);
+const ENV_ACTION_CONFIRMS = {
+  stop: 'Stop MongoDB services in "%s"?',
+  restart: 'Restart MongoDB services in "%s"? This is not a rolling restart.',
+  destroy: 'Permanently destroy all resources for "%s"? This cannot be undone.',
+};
 const SHOW_DESTROYED_KEY = 'psmdbSandbox.showDestroyed';
 const STATUS_LABEL_OVERRIDES = {
   'configure_in_progress': 'Installing…',
@@ -335,9 +348,21 @@ function isDestroyedRow(row) {
   return DESTROYED_STATUSES.has(row.dataset.status);
 }
 
-function applyEnvRowStatus(row, status) {
+function applyRowActions(row) {
+  const status = row.dataset.status;
+  const blocked = row.dataset.busy === 'true' || status.endsWith('_in_progress') || NO_INFRA_STATUSES.has(status);
+  const stopped = status === 'stopped';
+  const allowed = { start: stopped, stop: !stopped, restart: !stopped, destroy: true };
+  row.querySelectorAll('[data-env-action]').forEach(btn => {
+    btn.disabled = blocked || !allowed[btn.dataset.envAction];
+  });
+}
+
+function applyEnvRowStatus(row, status, busy = row.dataset.busy === 'true') {
   const pill = row.querySelector('.status-pill');
   if (pill) pill.dataset.tone = statusTone(status);
+  row.dataset.busy = String(busy);
+  applyRowActions(row);
   if (row.dataset.status === status) return;
   row.dataset.status = status;
   row.classList.toggle('env-row-deleted', status === 'deleted');
@@ -347,6 +372,26 @@ function applyEnvRowStatus(row, status) {
   if (label) label.textContent = envStatusLabel(status);
   const removeBtn = row.querySelector('.row-menu-remove');
   if (removeBtn) removeBtn.disabled = !REMOVABLE_STATUSES.has(status);
+  applyRowActions(row);
+}
+
+async function runEnvAction(button) {
+  const row = button.closest('tr[data-env-id]');
+  const envId = row.dataset.envId;
+  const action = button.dataset.envAction;
+  const prompt = ENV_ACTION_CONFIRMS[action];
+  if (prompt && !confirm(prompt.replace('%s', envId))) return;
+  closeRowMenus();
+  applyEnvRowStatus(row, row.dataset.status, true);
+  try {
+    // A restart also starts stopped services and containers.
+    const data = await apiFetch(`/api/environment/${encodeURIComponent(envId)}/action`, 'POST', { action: action === 'start' ? 'restart' : action });
+    applyEnvRowStatus(row, data.status || row.dataset.status, true);
+    applyEnvFilters();
+  } catch (err) {
+    applyEnvRowStatus(row, row.dataset.status, false);
+    alert(`Could not ${action} ${envId}: ${err.message}`);
+  }
 }
 
 function relativeTime(iso) {
@@ -519,13 +564,17 @@ async function refreshEnvironmentStatuses() {
     return;
   }
   if (!rows.length) return;
-  rows.forEach(row => applyEnvRowStatus(row, statuses[row.dataset.envId].status || ''));
+  rows.forEach(row => {
+    const s = statuses[row.dataset.envId];
+    applyEnvRowStatus(row, s.status || '', !!s.operation_in_progress);
+  });
   refreshRelativeTimes();
   if (envSort.key === 'status') sortEnvRows();
   applyEnvFilters();
 }
 
 setInterval(refreshEnvironmentStatuses, ENV_STATUS_POLL_MS);
+refreshEnvironmentStatuses();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshEnvironmentStatuses(); });
 
 function openPlatformSettings() {

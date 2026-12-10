@@ -155,7 +155,11 @@ The environment list shows each environment's status, platform and location,
 topology, MongoDB/PBM/PMM versions, and age. Filter by name or platform, sort by
 name, status, or creation time, and use **Show destroyed** to include destroyed
 environments, which are hidden by default. The **⋯** menu on each row offers
-**Duplicate** and **Remove**. Click a row to manage it. **Settings** opens
+**Duplicate**, **Start**, **Stop**, **Restart**, **Destroy**, and **Remove**.
+**Start** runs the restart action, which also brings up stopped services and
+containers. Destroy from the menu keeps the definition; use **Remove** afterwards
+to delete it. Click a row to manage it. **Refresh** reloads the list from
+`data/environments.json`, picking up changes made outside the UI. **Settings** opens
 provider credentials and SSH configuration.
 
 For container images, the versions are read from the running containers after
