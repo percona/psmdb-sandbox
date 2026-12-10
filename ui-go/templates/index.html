@@ -9,53 +9,72 @@
 </div>
 
 {{if .Environments}}
+<div class="env-toolbar">
+  <input type="search" id="env-search" class="env-search" placeholder="Filter by name" aria-label="Filter environments by name">
+  <div class="env-chips" id="env-platform-chips" role="group" aria-label="Filter by platform"></div>
+  <label class="env-toggle">
+    <input type="checkbox" id="env-show-destroyed">
+    <span>Show destroyed (<span id="env-destroyed-count">0</span>)</span>
+  </label>
+</div>
+<p class="env-summary" id="env-summary" aria-live="polite"></p>
 <div class="env-table-wrapper">
   <table class="env-table">
     <thead>
       <tr>
-        <th>Name</th>
-        <th>Platform</th>
-        <th>Status</th>
-        <th>Sharded Clusters</th>
-        <th>Replica Sets</th>
-        <th>Version</th>
-        <th>PBM</th>
-        <th>PMM</th>
-        <th>Location</th>
-        <th>Created date</th>
-        <th>Actions</th>
+        <th aria-sort="none"><button type="button" class="sort-btn" data-sort="name">Name</button></th>
+        <th aria-sort="none"><button type="button" class="sort-btn" data-sort="status">Status</button></th>
+        <th>Where</th>
+        <th>Topology</th>
+        <th>Stack</th>
+        <th aria-sort="descending"><button type="button" class="sort-btn" data-sort="created">Created</button></th>
+        <th><span class="visually-hidden">Actions</span></th>
       </tr>
     </thead>
-    <tbody>
+    <tbody id="env-tbody">
       {{range .Environments}}
+      {{$docker := eq .Env.Platform "docker"}}
+      {{$pbm := ""}}{{if $docker}}{{$pbm = imageTag (dockerPbmImage .Env.Config)}}{{else}}{{$pbm = pbmPackageLabel .Env.Config}}{{end}}
+      {{$pmm := ""}}{{if $docker}}{{$pmm = imageTag (dockerPmmImage .Env.Config)}}{{else if boolDefault .Env.Config.EnablePmm false}}{{if .Env.Config.PmmImage}}{{$pmm = imageTag .Env.Config.PmmImage}}{{else}}{{$pmm = "latest"}}{{end}}{{end}}
       <tr class="env-row{{if eq .Env.Status "deleted"}} env-row-deleted{{end}}"
           data-env-id="{{.ID}}" data-status="{{.Env.Status}}"
-          onclick="window.location.href='/environment/{{.ID}}'"
-          style="cursor:pointer">
+          data-platform="{{.Env.Platform}}" data-created="{{.Env.CreatedAt}}">
         <td class="env-id-cell">
-          <span class="env-id">{{.ID}}</span>
+          <a class="env-id" href="/environment/{{.ID}}">{{.ID}}</a>
         </td>
-        <td><span class="platform-badge platform-{{.Env.Platform}}">{{upper .Env.Platform}}</span></td>
         <td>
-          <span class="status-dot status-{{statusClass .Env.Status}}"></span>
-          <span class="status-label-sm">{{statusLabel .Env.Status}}</span>
+          <span class="status-pill">
+            <span class="status-dot status-{{statusClass .Env.Status}}"></span>
+            <span class="status-label-sm">{{statusLabel .Env.Status}}</span>
+          </span>
         </td>
-        <td>{{len .Env.Config.Clusters}}</td>
-        <td>{{len .Env.Config.Replsets}}</td>
-        <td class="env-nowrap"><small>{{if eq .Env.Platform "docker"}}{{imageTag (dockerPsmdbImage .Env.Config)}}{{else}}{{mongodbPackageLabel .Env.Config}}{{end}}</small></td>
-        <td class="env-nowrap"><small>{{if eq .Env.Platform "docker"}}{{imageTag (dockerPbmImage .Env.Config)}}{{else}}{{pbmPackageLabel .Env.Config}}{{end}}</small></td>
-        <td class="env-nowrap"><small>{{if eq .Env.Platform "docker"}}{{imageTag (dockerPmmImage .Env.Config)}}{{else if boolDefault .Env.Config.EnablePmm false}}{{if .Env.Config.PmmImage}}{{imageTag .Env.Config.PmmImage}}{{else}}latest{{end}}{{else}}—{{end}}</small></td>
-        <td>
-          {{if eq .Env.Platform "docker"}}Local Machine{{else if eq .Env.Platform "chaos"}}Percona Cloud{{else if .Env.Config.Region}}{{.Env.Config.Region}}{{else if .Env.Config.Location}}{{.Env.Config.Location}}{{else}}<span class="text-muted">—</span>{{end}}
+        <td class="env-nowrap">
+          <span class="platform-badge platform-{{.Env.Platform}}">{{upper .Env.Platform}}</span>
+          <span class="env-sub">{{if $docker}}Local Machine{{else if eq .Env.Platform "chaos"}}Percona Cloud{{else if .Env.Config.Region}}{{.Env.Config.Region}}{{else if .Env.Config.Location}}{{.Env.Config.Location}}{{else}}—{{end}}</span>
         </td>
-        <td class="env-nowrap"><small>{{formatDate .Env.CreatedAt}}</small></td>
-        <td class="env-actions-cell" onclick="event.stopPropagation()">
-          <a href="/environment/{{.ID}}" class="btn btn-secondary btn-sm">Manage</a>
-          <a href="/configure/{{.Env.Platform}}?from={{.ID}}" class="btn btn-outline btn-sm" title="Create a new environment from this definition">Duplicate</a>
-          <button class="btn btn-outline btn-sm btn-danger-outline" title="Remove an undeployed or destroyed environment; otherwise use Destroy first" aria-label="Remove environment {{.ID}}" {{if not (or (eq .Env.Status "configured") (eq .Env.Status "deleted") (eq .Env.Status "destroy_success"))}}disabled{{end}} onclick="deleteEnvironment('{{.ID}}', this.closest('tr').dataset.status, '{{.Env.Platform}}')">X</button>
+        <td class="env-nowrap">{{topologySummary .Env.Config}}</td>
+        <td class="env-nowrap">
+          <div>{{if $docker}}PSMDB {{imageTag (dockerPsmdbImage .Env.Config)}}{{else}}{{mongodbPackageLabel .Env.Config}}{{end}}</div>
+          {{if or (and $pbm (ne $pbm "—")) (and $pmm (ne $pmm "—"))}}
+          <div class="env-sub">{{if and $pbm (ne $pbm "—")}}PBM {{$pbm}}{{end}}{{if and $pbm (ne $pbm "—") $pmm (ne $pmm "—")}} · {{end}}{{if and $pmm (ne $pmm "—")}}PMM {{$pmm}}{{end}}</div>
+          {{end}}
+        </td>
+        <td class="env-nowrap">
+          {{if .Env.CreatedAt}}<time class="env-created" datetime="{{.Env.CreatedAt}}" title="{{formatDate .Env.CreatedAt}}">{{formatDate .Env.CreatedAt}}</time>{{else}}<span class="env-sub">—</span>{{end}}
+        </td>
+        <td class="env-actions-cell">
+          <details class="row-menu">
+            <summary aria-label="Actions for {{.ID}}" title="Actions">⋯</summary>
+            <div class="row-menu-list">
+              <a href="/configure/{{.Env.Platform}}?from={{.ID}}" title="Create a new environment from this definition">Duplicate</a>
+              <button type="button" class="row-menu-remove" {{if not (or (eq .Env.Status "configured") (eq .Env.Status "deleted") (eq .Env.Status "destroy_success"))}}disabled{{end}} onclick="deleteEnvironment('{{.ID}}', this.closest('tr').dataset.status, '{{.Env.Platform}}')">Remove</button>
+              <small class="row-menu-hint">Destroy first to remove</small>
+            </div>
+          </details>
         </td>
       </tr>
       {{end}}
+      <tr class="env-empty-row" hidden><td colspan="7" id="env-empty-message"></td></tr>
     </tbody>
   </table>
 </div>
@@ -281,17 +300,44 @@ let settingsProfilesBusy = false;
 // Keep the environment list current while jobs run in the background.
 const ENV_STATUS_POLL_MS = 5000;
 const REMOVABLE_STATUSES = new Set(['configured', 'deleted', 'destroy_success']);
+const DESTROYED_STATUSES = new Set(['deleted', 'destroy_success']);
+const SHOW_DESTROYED_KEY = 'psmdbSandbox.showDestroyed';
 const STATUS_LABEL_OVERRIDES = {
   'configure_in_progress': 'Installing…',
   'configure_failed': 'Install Failed',
   'deleted': 'Destroyed',
 };
+// Lower ranks sort first so problems surface at the top.
+const TONE_RANK = { danger: 0, progress: 1, warning: 2, ok: 3, info: 4, muted: 5 };
+const envSort = { key: 'created', dir: -1 };
+const selectedPlatforms = new Set();
 
 function envStatusLabel(status) {
   return STATUS_LABEL_OVERRIDES[status] || status.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
+function statusTone(status) {
+  const s = (status || '').replace(/:.+$/, '');
+  if (s === 'failed' || s === 'error' || s.endsWith('_failed')) return 'danger';
+  if (s.endsWith('_in_progress')) return 'progress';
+  if (DESTROYED_STATUSES.has(s)) return 'muted';
+  if (s === 'running' || s === 'success' || s.endsWith('_success')) return 'ok';
+  if (s === 'stopped') return 'warning';
+  if (s === 'configured' || s === 'provisioned') return 'info';
+  return 'muted';
+}
+
+function envRows() {
+  return Array.from(document.querySelectorAll('#env-tbody tr[data-env-id]'));
+}
+
+function isDestroyedRow(row) {
+  return DESTROYED_STATUSES.has(row.dataset.status);
+}
+
 function applyEnvRowStatus(row, status) {
+  const pill = row.querySelector('.status-pill');
+  if (pill) pill.dataset.tone = statusTone(status);
   if (row.dataset.status === status) return;
   row.dataset.status = status;
   row.classList.toggle('env-row-deleted', status === 'deleted');
@@ -299,9 +345,164 @@ function applyEnvRowStatus(row, status) {
   if (dot) dot.className = `status-dot status-${status.replace(/:.+$/, '')}`;
   const label = row.querySelector('.status-label-sm');
   if (label) label.textContent = envStatusLabel(status);
-  const removeBtn = row.querySelector('.env-actions-cell .btn-danger-outline');
+  const removeBtn = row.querySelector('.row-menu-remove');
   if (removeBtn) removeBtn.disabled = !REMOVABLE_STATUSES.has(status);
 }
+
+function relativeTime(iso) {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return null;
+  const sec = Math.max(0, (Date.now() - then) / 1000);
+  const steps = [[60, 'just now'], [3600, 60, 'm'], [86400, 3600, 'h'], [604800, 86400, 'd'], [2629800, 604800, 'w'], [31557600, 2629800, 'mo']];
+  for (const [limit, unit, suffix] of steps) {
+    if (sec < limit) return suffix ? `${Math.floor(sec / unit)}${suffix} ago` : unit;
+  }
+  return `${Math.floor(sec / 31557600)}y ago`;
+}
+
+function refreshRelativeTimes() {
+  document.querySelectorAll('time.env-created').forEach(el => {
+    const text = relativeTime(el.getAttribute('datetime'));
+    if (text) el.textContent = text;
+  });
+}
+
+function sortValue(row, key) {
+  if (key === 'name') return row.dataset.envId.toLowerCase();
+  if (key === 'status') return TONE_RANK[statusTone(row.dataset.status)];
+  return Date.parse(row.dataset.created) || 0;
+}
+
+function sortEnvRows() {
+  const tbody = document.getElementById('env-tbody');
+  const { key, dir } = envSort;
+  const rows = envRows().sort((a, b) => {
+    const av = sortValue(a, key), bv = sortValue(b, key);
+    if (av < bv) return -dir;
+    if (av > bv) return dir;
+    return a.dataset.envId.localeCompare(b.dataset.envId);
+  });
+  tbody.prepend(...rows);
+  document.querySelectorAll('.env-table th[aria-sort]').forEach(th => {
+    const btn = th.querySelector('.sort-btn');
+    th.setAttribute('aria-sort', btn.dataset.sort === key ? (dir > 0 ? 'ascending' : 'descending') : 'none');
+  });
+}
+
+function renderPlatformChips() {
+  const showDestroyed = document.getElementById('env-show-destroyed').checked;
+  const counts = {};
+  envRows().filter(row => showDestroyed || !isDestroyedRow(row))
+    .forEach(row => { counts[row.dataset.platform] = (counts[row.dataset.platform] || 0) + 1; });
+  const platforms = Object.keys(counts).sort();
+  Array.from(selectedPlatforms).filter(p => !counts[p]).forEach(p => selectedPlatforms.delete(p));
+  const container = document.getElementById('env-platform-chips');
+  container.hidden = platforms.length < 2;
+  container.replaceChildren(...platforms.map(platform => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'filter-chip';
+    chip.dataset.platform = platform;
+    chip.setAttribute('aria-pressed', String(selectedPlatforms.has(platform)));
+    chip.textContent = `${platform.toUpperCase()} ${counts[platform]}`;
+    chip.addEventListener('click', () => {
+      if (selectedPlatforms.has(platform)) selectedPlatforms.delete(platform);
+      else selectedPlatforms.add(platform);
+      applyEnvFilters();
+      document.querySelector(`.filter-chip[data-platform="${platform}"]`)?.focus();
+    });
+    return chip;
+  }));
+}
+
+function applyEnvFilters() {
+  renderPlatformChips();
+  const query = document.getElementById('env-search').value.trim().toLowerCase();
+  const showDestroyed = document.getElementById('env-show-destroyed').checked;
+  const rows = envRows();
+  let visible = 0, destroyed = 0;
+  const tones = { ok: 0, danger: 0, progress: 0 };
+  rows.forEach(row => {
+    const isDestroyed = isDestroyedRow(row);
+    if (isDestroyed) destroyed++;
+    else tones[statusTone(row.dataset.status)]++;
+    const shown = (showDestroyed || !isDestroyed)
+      && (!query || row.dataset.envId.toLowerCase().includes(query))
+      && (selectedPlatforms.size === 0 || selectedPlatforms.has(row.dataset.platform));
+    row.hidden = !shown;
+    if (shown) visible++;
+  });
+  document.getElementById('env-destroyed-count').textContent = destroyed;
+
+  const active = rows.length - destroyed;
+  const parts = [`${active} environment${active === 1 ? '' : 's'}`];
+  if (tones.ok) parts.push(`${tones.ok} running`);
+  if (tones.danger) parts.push(`${tones.danger} failed`);
+  if (tones.progress) parts.push(`${tones.progress} in progress`);
+  document.getElementById('env-summary').textContent = parts.join(' · ');
+
+  const emptyRow = document.querySelector('.env-empty-row');
+  emptyRow.hidden = visible > 0;
+  if (!visible) {
+    document.getElementById('env-empty-message').textContent = (query || selectedPlatforms.size)
+      ? 'No environments match the current filters.'
+      : `No active environments: ${destroyed} destroyed hidden.`;
+  }
+}
+
+function closeRowMenus(except) {
+  document.querySelectorAll('details.row-menu[open]').forEach(menu => {
+    if (menu !== except) menu.open = false;
+  });
+}
+
+function initEnvTable() {
+  const tbody = document.getElementById('env-tbody');
+  if (!tbody) return;
+  envRows().forEach(row => applyEnvRowStatus(row, row.dataset.status));
+
+  tbody.addEventListener('click', event => {
+    if (event.target.closest('a, button, details')) return;
+    const row = event.target.closest('tr[data-env-id]');
+    if (row) window.location.href = `/environment/${encodeURIComponent(row.dataset.envId)}`;
+  });
+  document.querySelectorAll('details.row-menu').forEach(menu => {
+    menu.addEventListener('toggle', () => { if (menu.open) closeRowMenus(menu); });
+  });
+  document.addEventListener('click', event => {
+    if (!event.target.closest('details.row-menu')) closeRowMenus();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const open = document.querySelector('details.row-menu[open]');
+    if (!open) return;
+    open.open = false;
+    open.querySelector('summary').focus();
+  });
+
+  document.querySelectorAll('.sort-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.sort;
+      envSort.dir = envSort.key === key ? -envSort.dir : (key === 'created' ? -1 : 1);
+      envSort.key = key;
+      sortEnvRows();
+    });
+  });
+
+  const toggle = document.getElementById('env-show-destroyed');
+  toggle.checked = localStorage.getItem(SHOW_DESTROYED_KEY) === 'true';
+  toggle.addEventListener('change', () => {
+    localStorage.setItem(SHOW_DESTROYED_KEY, String(toggle.checked));
+    applyEnvFilters();
+  });
+  document.getElementById('env-search').addEventListener('input', applyEnvFilters);
+
+  refreshRelativeTimes();
+  sortEnvRows();
+  applyEnvFilters();
+}
+
+initEnvTable();
 
 async function refreshEnvironmentStatuses() {
   if (document.hidden) return;
@@ -309,7 +510,7 @@ async function refreshEnvironmentStatuses() {
   try {
     statuses = await apiFetch('/api/environments/status');
   } catch (_) { return; /* keep the last known values */ }
-  const rows = Array.from(document.querySelectorAll('tr[data-env-id]'));
+  const rows = envRows();
   const shown = rows.map(row => row.dataset.envId).sort().join('\n');
   const current = Object.keys(statuses).sort().join('\n');
   if (shown !== current) {
@@ -317,7 +518,11 @@ async function refreshEnvironmentStatuses() {
     if (document.getElementById('platform-settings-modal').style.display === 'none') location.reload();
     return;
   }
+  if (!rows.length) return;
   rows.forEach(row => applyEnvRowStatus(row, statuses[row.dataset.envId].status || ''));
+  refreshRelativeTimes();
+  if (envSort.key === 'status') sortEnvRows();
+  applyEnvFilters();
 }
 
 setInterval(refreshEnvironmentStatuses, ENV_STATUS_POLL_MS);

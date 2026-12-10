@@ -238,6 +238,7 @@ var funcMap = template.FuncMap{
 	},
 	"mongodbPackageLabel": mongodbPackageLabel,
 	"pbmPackageLabel":     pbmPackageLabel,
+	"topologySummary":     topologySummary,
 	"namespaceCustom": func(ns string) bool {
 		return ns != "" && ns != "percona" && ns != "perconalab"
 	},
@@ -512,6 +513,22 @@ func mongodbPackageLabel(cfg Config) string {
 	}
 	sort.Strings(parts)
 	return "Mixed: " + strings.Join(parts, ", ")
+}
+
+func topologySummary(cfg Config) string {
+	var parts []string
+	if n := len(cfg.Clusters); n == 1 {
+		parts = append(parts, "1 cluster")
+	} else if n > 1 {
+		parts = append(parts, fmt.Sprintf("%d clusters", n))
+	}
+	if n := len(cfg.Replsets); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d RS", n))
+	}
+	if len(parts) == 0 {
+		return "—"
+	}
+	return strings.Join(parts, " · ")
 }
 
 func pbmPackageLabel(cfg Config) string {

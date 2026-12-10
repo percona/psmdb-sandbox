@@ -151,8 +151,11 @@ keeps the built-in defaults, so saving it does not change an image it never set.
 
 ### Environment list
 
-The environment list shows the platform, topology counts, component version,
-location, creation time, and available management actions. **Settings** opens
+The environment list shows each environment's status, platform and location,
+topology, MongoDB/PBM/PMM versions, and age. Filter by name or platform, sort by
+name, status, or creation time, and use **Show destroyed** to include destroyed
+environments, which are hidden by default. The **⋯** menu on each row offers
+**Duplicate** and **Remove**. Click a row to manage it. **Settings** opens
 provider credentials and SSH configuration.
 
 ![Environment list](static/readme/environment-list.png)
