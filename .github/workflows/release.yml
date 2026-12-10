@@ -23,16 +23,17 @@ jobs:
           - { os: darwin, arch: amd64 }
           - { os: darwin, arch: arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: ui-go/go.mod
+          cache: false
 
       - name: Package
         run: scripts/package-release.sh "$GITHUB_REF_NAME" "${{ matrix.os }}" "${{ matrix.arch }}" dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bundle-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/*.tar.gz
@@ -44,9 +45,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: bundle-*
           path: dist
