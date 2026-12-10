@@ -27,7 +27,7 @@ Unlike public cloud providers (AWS, GCP, Azure), the CHAOS provider does not off
 3. Change into this directory
 
     ```
-    cd mongo_terraform_ansible/terraform/chaos
+    cd psmdb-sandbox/terraform/chaos
     ```
 
 4. Initialize Terraform

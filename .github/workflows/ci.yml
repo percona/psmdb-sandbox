@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ui-go/go.mod
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Go tests
+        working-directory: ui-go
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Terraform format
+        run: terraform fmt -check -recursive terraform
+
+      - name: Script tests
+        run: python3 -m unittest discover scripts/tests

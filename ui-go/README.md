@@ -1,6 +1,6 @@
 # PSMDB Sandbox
 
-A portable, zero-dependency web frontend for **mongo_terraform_ansible** written in Go.
+A portable, zero-dependency web frontend for **psmdb-sandbox** written in Go.
 
 ## Overview
 
@@ -24,7 +24,8 @@ available GA PSMDB release.
 
 ## Requirements
 
-- **Go 1.22+** (install with `./scripts/install-prerequisites.sh --ui` from the repository root)
+- Nothing extra when using a [release bundle](#release-bundles)
+- **Go 1.22+** to run from source (install with `./scripts/install-prerequisites.sh --ui` from the repository root)
 
 Optional, depending on the environment type you want to deploy:
 
@@ -36,10 +37,65 @@ The installer supports macOS with Homebrew already installed plus Debian- and
 RHEL-family Linux. It does not configure provider credentials. See the root
 [prerequisites](../README.md#prerequisites) for all target flags and requirements.
 
-## Quick Start
+## Release bundles
+
+Every [GitHub release](https://github.com/percona/psmdb-sandbox/releases) has a
+`psmdb-sandbox_<version>_<os>_<arch>.tar.gz` bundle for `linux` and `darwin` on
+`amd64` and `arm64`, plus a `SHA256SUMS` file. Windows is not supported, since
+Ansible cannot run on a Windows controller. A bundle extracts to:
+
+```
+psmdb-sandbox/
+  psmdb-sandbox      the web UI binary
+  terraform/         Terraform code for every platform
+  ansible/           playbooks and templates
+  scripts/           prerequisite installer and helpers Terraform calls
+  docs/  README.md  LICENSE
+```
+
+Start it from anywhere; it locates `terraform/` and `ansible/` next to the binary:
 
 ```bash
-cd ui-go
+./psmdb-sandbox            # serve the UI on http://127.0.0.1:5001
+./psmdb-sandbox -version   # print the release version
+```
+
+Terraform writes each environment's state, variables, inventory, and SSH config into
+`terraform/<platform>/`, and the UI keeps its registry, settings, jobs, and secrets in
+`data/`, so the bundle directory must stay writable.
+
+The macOS binaries are not signed. If Gatekeeper refuses to open one downloaded
+through a browser, clear the quarantine flag:
+
+```bash
+xattr -d com.apple.quarantine psmdb-sandbox
+```
+
+### Upgrading
+
+Stop the UI and extract the new release over the existing directory, from the
+directory that contains `psmdb-sandbox/`:
+
+```bash
+tar -xzf psmdb-sandbox_<new-version>_<os>_<arch>.tar.gz
+```
+
+Extracting in place replaces the code and keeps the files the UI created, since the
+archive contains no state.
+
+Keep the installation at the same absolute path. Settings, `.tfvars` files,
+inventories, SSH configs, and Terraform state record absolute paths inside it, such as
+uploaded SSH keys under `data/secrets/` and Vault material, so copying them into a
+directory at a different path leaves those references pointing at the old location.
+To start from a clean copy, move the old directory aside, extract the new release at
+the original path, and move `data/` and the generated `terraform/<platform>/` files
+(`*.tfstate*`, `*.tfvars`, `*_inventory_*`, `*_ssh_config_*`) back into it.
+
+## Run from source
+
+```bash
+git clone https://github.com/percona/psmdb-sandbox.git
+cd psmdb-sandbox/ui-go
 UI_REPO_DIR=.. go run .
 ```
 
@@ -50,8 +106,17 @@ To build a binary:
 ```bash
 cd ui-go
 go build .
-UI_REPO_DIR=/path/to/mongo_terraform_ansible ./psmdb-sandbox
+UI_REPO_DIR=/path/to/psmdb-sandbox ./psmdb-sandbox
 ```
+
+To build a release bundle locally from the committed `HEAD`:
+
+```bash
+scripts/package-release.sh 0.0.0-dev darwin arm64   # writes dist/psmdb-sandbox_0.0.0-dev_darwin_arm64.tar.gz
+```
+
+Pushing a tag such as `0.36.0` runs `.github/workflows/release.yml`, which tests,
+builds all four bundles, and attaches them with `SHA256SUMS` to the GitHub release.
 
 ## Environment Variables
 
@@ -61,12 +126,12 @@ UI_REPO_DIR=/path/to/mongo_terraform_ansible ./psmdb-sandbox
 | `UI_HOST`     | `127.0.0.1`       | Bind address; use `0.0.0.0` to listen on all interfaces        |
 | `UI_ALLOWED_HOSTS` | empty | Comma-separated host names accepted in the `Host` header, besides `localhost`, IP addresses, and `UI_HOST` |
 | `UI_AUTH_TOKEN` | empty | Token required on every request; mandatory when `UI_HOST` is not a loopback address (minimum 16 characters: letters, digits, `_ . ~ -`) |
-| `UI_REPO_DIR` | required | Repository root containing `terraform/` and `ansible/` |
-| `UI_DATA_DIR` | `./data` | Writable directory for state, settings, jobs, and secrets |
+| `UI_REPO_DIR` | binary's directory | Repository root containing `terraform/` and `ansible/`. Required unless those directories sit next to the binary, as in a release bundle |
+| `UI_DATA_DIR` | `./data`, or `data/` next to the binary when `UI_REPO_DIR` is unset | Writable directory for state, settings, jobs, and secrets |
 
 The web UI templates and static assets are embedded in the PSMDB Sandbox binary. The
-repository directory is still required because Terraform and Ansible files are executed
-from disk.
+Terraform and Ansible files still run from disk, which is why release bundles ship
+them next to the binary.
 
 ### Default images
 

@@ -49,24 +49,44 @@ for setup and the `preferTLS` plaintext-client limitation.
 
 ## Quick start: local Docker with the web UI
 
-### 1. Clone the repository
+### 1. Download a release
+
+Each [GitHub release](https://github.com/percona/psmdb-sandbox/releases) ships a
+prebuilt bundle for Linux and macOS on amd64 and arm64. The bundle holds the web UI
+binary together with the Terraform, Ansible, and script files it runs, so no Go
+toolchain or repository checkout is needed. For example, on an Apple silicon Mac:
 
 ```bash
-git clone https://github.com/percona/mongo_terraform_ansible.git
-cd mongo_terraform_ansible
+VERSION=0.36.0   # pick the latest release
+curl -LO https://github.com/percona/psmdb-sandbox/releases/download/$VERSION/psmdb-sandbox_${VERSION}_darwin_arm64.tar.gz
+tar -xzf psmdb-sandbox_${VERSION}_darwin_arm64.tar.gz
+cd psmdb-sandbox
 ```
+
+Use `linux_amd64`, `linux_arm64`, or `darwin_amd64` for other systems. Each release
+also has a `SHA256SUMS` file to verify the download with `shasum -a 256 -c`.
+
+The macOS binaries are not signed, so Gatekeeper blocks them when they were
+downloaded with a browser. Clear the quarantine flag once after extracting:
+
+```bash
+xattr -d com.apple.quarantine psmdb-sandbox
+```
+
+To run from source instead, clone the repository and follow the
+[web UI guide](ui-go/README.md#run-from-source).
 
 ### 2. Install prerequisites
 
-If the tools are not already installed:
+If the tools are not already installed, run from the bundle directory:
 
 ```bash
-./scripts/install-prerequisites.sh --docker --ui
+./scripts/install-prerequisites.sh --docker
 ```
 
 The installer supports macOS with an existing Homebrew installation, Debian-family
 Linux, and RHEL-family Linux. It installs common controller tools and required
-Ansible collections, plus Docker and Go.
+Ansible collections, plus Docker. Add `--ui` when running from source to install Go.
 
 Start Docker Desktop on macOS. On Linux, ensure Docker is running and your user has
 permission to access it; group changes require a new login session.
@@ -74,11 +94,11 @@ permission to access it; group changes require a new login session.
 ### 3. Start the web UI
 
 ```bash
-cd ui-go
-UI_REPO_DIR=.. go run .
+./psmdb-sandbox
 ```
 
-Open **http://127.0.0.1:5001**.
+Open **http://127.0.0.1:5001**. The UI finds the Terraform and Ansible files next to
+the binary and keeps its state in the `data/` directory of the bundle.
 
 ### 4. Create an environment
 
@@ -99,14 +119,14 @@ and supported topology expansion. It is written in Go with no third-party Go
 dependencies; deployments use the external tools described below.
 
 See the [web UI guide](ui-go/README.md) for provider settings, screenshots,
-environment states, and binary builds.
+environment states, upgrades, and building from source.
 
 ## Prerequisites
 
 Use **Terraform 1.9+** for all targets. VM-based MongoDB installation also requires
 **Ansible core 2.14+**, controller-side **Python 3.9+**, the collections in
 `ansible/requirements.yml`, and SSH access. Running the UI from source requires
-**Go 1.22+**. Docker deployments require a reachable Docker Engine 20.10+.
+**Go 1.22+**; the release bundles do not. Docker deployments require a reachable Docker Engine 20.10+.
 
 Install common controller tools from the repository root:
 

@@ -25,6 +25,7 @@ ui-go/settings.json
 ui-go/jobs/
 ui-go/data/
 ui-go/psmdb-sandbox
+dist/
 
 # Terraform-generated per-environment connection files
 terraform/**/*_inventory_*
